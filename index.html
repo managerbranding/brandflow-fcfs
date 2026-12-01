@@ -31,6 +31,44 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
     .sidebar-transition { transition: width 0.2s ease, transform 0.25s ease; }
+    .guion-wrap { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+
+    /* ==================== MODO NOCHE (DARK MODE) ==================== */
+    html.dark-mode body { background-color: #0B1120 !important; color: #F1F5F9 !important; }
+    html.dark-mode #loading-screen,
+    html.dark-mode #app-shell { background-color: #0B1120 !important; }
+    html.dark-mode #auth-screen { background: linear-gradient(135deg, #0B1120 0%, #0F172A 55%, #1E1B4B 100%) !important; }
+    html.dark-mode .bg-white,
+    html.dark-mode .bg-white\/95 { background-color: #111827 !important; }
+    html.dark-mode .bg-slate-50,
+    html.dark-mode .bg-slate-50\/70 { background-color: #1E293B !important; }
+    html.dark-mode .bg-slate-100 { background-color: #1F2937 !important; }
+    html.dark-mode .border-slate-200,
+    html.dark-mode .border-slate-200\/90,
+    html.dark-mode .border-slate-200\/80,
+    html.dark-mode .border-slate-200\/70,
+    html.dark-mode .border-slate-100,
+    html.dark-mode .border-slate-300 { border-color: #334155 !important; }
+    html.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1F2937 !important; }
+    html.dark-mode .text-slate-900 { color: #F8FAFC !important; }
+    html.dark-mode .text-slate-800 { color: #E2E8F0 !important; }
+    html.dark-mode .text-slate-700 { color: #CBD5E1 !important; }
+    html.dark-mode .text-slate-600 { color: #94A3B8 !important; }
+    html.dark-mode .text-slate-500 { color: #94A3B8 !important; }
+    html.dark-mode .text-slate-400 { color: #64748B !important; }
+    html.dark-mode input,
+    html.dark-mode select,
+    html.dark-mode textarea { background-color: #0F172A !important; color: #F1F5F9 !important; border-color: #334155 !important; }
+    html.dark-mode .hover\:bg-slate-100:hover,
+    html.dark-mode .hover\:bg-slate-50:hover,
+    html.dark-mode .hover\:bg-slate-50\/70:hover,
+    html.dark-mode .hover\:bg-slate-200:hover { background-color: #1F2937 !important; }
+    html.dark-mode .bg-indigo-50,
+    html.dark-mode .bg-indigo-50\/80 { background-color: rgba(79, 70, 229, 0.18) !important; border-color: rgba(99, 102, 241, 0.35) !important; }
+    html.dark-mode .text-indigo-900,
+    html.dark-mode .text-indigo-700 { color: #C7D2FE !important; }
+    html.dark-mode ::-webkit-scrollbar-thumb { background: #334155; }
+    html.dark-mode ::-webkit-scrollbar-thumb:hover { background: #475569; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-600 selection:text-white">
@@ -139,6 +177,12 @@
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Botón Modo Día / Noche -->
+          <button onclick="app.toggleTheme()" id="theme-toggle-btn" class="inline-flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/80 transition-colors cursor-pointer shrink-0" title="Cambiar modo día / noche">
+            <i data-lucide="moon" id="theme-toggle-icon" class="w-4 h-4"></i>
+            <span id="theme-toggle-label" class="hidden md:inline">Noche</span>
+          </button>
+
           <!-- Píldora Enfoque de Hoy -->
           <button onclick="app.openScheduleModal()" id="daily-focus-pill" class="hidden sm:inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200/80 text-indigo-900 text-xs font-medium px-3 py-1.5 rounded-full transition-colors cursor-pointer">
             <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
@@ -300,12 +344,15 @@
             </button>
           </div>
 
-          <!-- Horario de Enfoque Diario -->
+          <!-- Horario de Enfoque Diario por Rol -->
           <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Horario de Enfoque Diario (Lunes a Sábado)</h2>
-              <p class="text-xs text-slate-500">Se guarda en tiempo real y se muestra a todo el equipo en la barra superior.</p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Horario de Enfoque Diario por Rol (Lunes a Sábado)</h2>
+                <p class="text-xs text-slate-500">Configura el horario independiente para Supervisor, Editor, Diseñador, Marketing y Webmaster. Gerencia no tiene restricción.</p>
+              </div>
             </div>
+            <div id="admin-schedule-roles" class="flex flex-wrap gap-1.5"></div>
             <div id="admin-schedule-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
 
@@ -613,6 +660,32 @@
     </div>
   </div>
 
+  <!-- Modal: Hoja Limpia para Guion -->
+  <div id="modal-clean-script" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="cs-code" class="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">TK-000</span>
+            <span id="cs-dept" class="text-xs font-medium text-slate-500">Departamento</span>
+          </div>
+          <h3 id="cs-title" class="text-sm sm:text-base font-bold text-slate-900 truncate mt-1">Guion en hoja limpia</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="app.copyCleanScript()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar guion
+          </button>
+          <button type="button" onclick="app.closeModal('modal-clean-script')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div class="p-5 sm:p-6 overflow-y-auto flex-1 bg-slate-50/70">
+        <div id="cs-body" class="bg-white border border-slate-200 rounded-xl p-5 text-sm text-slate-800 leading-relaxed guion-wrap shadow-2xs"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -659,12 +732,22 @@
       users: [],
       companies: [],
       tickets: [],
-      schedule: { Lunes: '', Martes: '', Miércoles: '', Jueves: '', Viernes: '', Sábado: '' },
+      schedule: { Lunes: '', Martes: '', Miércoles: '', Jueves: '', Viernes: '', Sábado: '', byRole: {} },
+      adminScheduleRole: 'supervisor_edicion',
+      modalScheduleRole: 'supervisor_edicion',
+      theme: localStorage.getItem('brandflow_theme') || 'light',
       filters: { search: '', status: 'Todos', company: 'Todos', collab: 'Todos', from: '', to: '' },
       unsubs: []
     };
 
     const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const FOCUS_ROLES = [
+      { id: 'supervisor_edicion', label: 'Supervisor Edición' },
+      { id: 'editor', label: 'Editor' },
+      { id: 'disenador', label: 'Diseñador' },
+      { id: 'marketing', label: 'Marketing' },
+      { id: 'webmaster', label: 'Webmaster' }
+    ];
     const ROLE_LABELS = {
       superadmin: 'Superadmin',
       supervisor_edicion: 'Supervisor Edición',
@@ -714,9 +797,30 @@
       return map[new Date().getDay()] || 'Lunes';
     }
 
-    function getTodayFocusCompanyName() {
+    function applyTheme() {
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark-mode', isDark);
+      const label = document.getElementById('theme-toggle-label');
+      const icon = document.getElementById('theme-toggle-icon');
+      if (label) label.textContent = isDark ? 'Día' : 'Noche';
+      if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      if (window.lucide) lucide.createIcons();
+    }
+    applyTheme();
+
+    function getRoleSchedule(role) {
+      if (state.schedule && state.schedule.byRole && state.schedule.byRole[role]) {
+        return state.schedule.byRole[role];
+      }
+      return state.schedule || {};
+    }
+
+    function getTodayFocusCompanyName(roleOverride = null) {
+      const role = roleOverride || state.profile?.role;
+      if (!role || role === 'superadmin') return '';
       const day = getTodayDayName();
-      const val = state.schedule[day];
+      const sched = getRoleSchedule(role);
+      const val = sched[day];
       if (!val) return '';
       const comp = state.companies.find(c => c.id === val || c.name === val);
       return comp ? comp.name : val;
@@ -1100,8 +1204,11 @@
       document.getElementById('topbar-title').textContent = titles[state.currentTab] || 'BrandFlow FCFS';
 
       const day = getTodayDayName();
+      const isSuper = state.profile?.role === 'superadmin';
       const focusName = getTodayFocusCompanyName();
-      const text = focusName ? `Enfoque (${day}): ${focusName}` : `Enfoque (${day}): Sin definir`;
+      const text = isSuper
+        ? `Horarios de Enfoque (${day})`
+        : (focusName ? `Enfoque (${day}): ${focusName}` : `Enfoque (${day}): Sin definir`);
       document.getElementById('daily-focus-text').textContent = text;
       document.getElementById('daily-focus-text-mobile').textContent = text;
     }
@@ -1288,10 +1395,13 @@
         </div>
 
         <div class="space-y-2">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Guion / Indicaciones</p>
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 whitespace-pre-line leading-relaxed">
-            ${t.script || 'Sin guion registrado.'}
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Guion / Indicaciones</p>
+            <button onclick="app.openCleanScriptModal('${t.id}')" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+              <i data-lucide="file-text" class="w-3 h-3"></i> Ver en hoja limpia
+            </button>
           </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed guion-wrap max-h-60 overflow-y-auto">${t.script || 'Sin guion registrado.'}</div>
         </div>
 
         <div class="space-y-2">
@@ -1415,13 +1525,23 @@
       const finCount = state.tickets.filter(t => ['finalizado', 'publicado'].includes(t.status)).length;
       document.getElementById('admin-sync-info').textContent = `${finCount} tickets en Historial listos para sincronizar con tu Google Sheet.`;
 
-      // Horario Diario
+      // Horario Diario por Rol
+      const roleTabsEl = document.getElementById('admin-schedule-roles');
+      if (roleTabsEl) {
+        roleTabsEl.innerHTML = FOCUS_ROLES.map(r => {
+          const active = state.adminScheduleRole === r.id;
+          return `<button type="button" onclick="app.selectAdminScheduleRole('${r.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+            active ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }">${r.label}</button>`;
+        }).join('');
+      }
+      const currentRoleSched = getRoleSchedule(state.adminScheduleRole);
       document.getElementById('admin-schedule-grid').innerHTML = DAYS.map(day => `
         <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
           <span class="text-xs font-bold text-slate-700">${day}</span>
           <select onchange="app.updateSchedule('${day}', this.value)" class="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 max-w-[160px]">
             <option value="">Sin enfoque</option>
-            ${state.companies.map(c => `<option value="${c.id}" ${state.schedule[day] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+            ${state.companies.map(c => `<option value="${c.id}" ${currentRoleSched[day] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
           </select>
         </div>
       `).join('');
@@ -1561,10 +1681,57 @@
       openModal(id) { document.getElementById(id).classList.remove('hidden'); },
       closeModal(id) { document.getElementById(id).classList.add('hidden'); },
 
-      openScheduleModal() {
+      toggleTheme() {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('brandflow_theme', state.theme);
+        applyTheme();
+      },
+
+      selectAdminScheduleRole(roleId) {
+        state.adminScheduleRole = roleId;
+        renderAdminConsole();
+      },
+
+      openCleanScriptModal(ticketId) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        document.getElementById('cs-code').textContent = t.code || t.id.slice(0, 6);
+        document.getElementById('cs-dept').textContent = `${t.dept || ''} · ${t.companyName || ''}`;
+        document.getElementById('cs-title').textContent = t.title || 'Guion';
+        document.getElementById('cs-body').textContent = t.script || 'Sin guion registrado.';
+        this.openModal('modal-clean-script');
+        if (window.lucide) lucide.createIcons();
+      },
+
+      async copyCleanScript() {
+        const text = document.getElementById('cs-body').textContent || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Guion copiado al portapapeles', 'success');
+        } catch (e) {
+          showToast('Selecciona el texto y cópialo manualmente', 'warning');
+        }
+      },
+
+      openScheduleModal(roleOverride = null) {
         const today = getTodayDayName();
-        document.getElementById('modal-schedule-list').innerHTML = DAYS.map(day => {
-          const val = state.schedule[day];
+        const isSuper = state.profile?.role === 'superadmin';
+        const activeRole = isSuper ? (roleOverride || state.modalScheduleRole || 'supervisor_edicion') : state.profile?.role;
+        if (isSuper) state.modalScheduleRole = activeRole;
+
+        const roleTabsHtml = isSuper ? `
+          <div class="flex flex-wrap gap-1.5 pb-2 mb-2 border-b border-slate-100">
+            ${FOCUS_ROLES.map(r => `
+              <button type="button" onclick="app.openScheduleModal('${r.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer ${
+                activeRole === r.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }">${r.label}</button>
+            `).join('')}
+          </div>
+        ` : `<p class="text-[11px] text-slate-500 pb-2">Horario asignado a tu rol: <strong class="text-slate-800">${ROLE_LABELS[activeRole] || activeRole}</strong></p>`;
+
+        const sched = getRoleSchedule(activeRole);
+        document.getElementById('modal-schedule-list').innerHTML = roleTabsHtml + DAYS.map(day => {
+          const val = sched[day];
           const comp = state.companies.find(c => c.id === val || c.name === val);
           const isToday = day === today;
           return `
@@ -1847,8 +2014,11 @@
       },
 
       async updateSchedule(day, companyId) {
-        await setDoc(doc(db, 'settings', 'schedule'), { [day]: companyId }, { merge: true });
-        showToast(`Enfoque de ${day} actualizado`, 'success');
+        const role = state.adminScheduleRole || 'supervisor_edicion';
+        const currentRoleSched = { ...getRoleSchedule(role), [day]: companyId };
+        const updatedByRole = { ...(state.schedule.byRole || {}), [role]: currentRoleSched };
+        await setDoc(doc(db, 'settings', 'schedule'), { byRole: updatedByRole }, { merge: true });
+        showToast(`Enfoque de ${day} (${ROLE_LABELS[role] || role}) actualizado`, 'success');
       },
 
       async handleCreateTeamUser(e) {
