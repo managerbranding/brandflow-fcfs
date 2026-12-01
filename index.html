@@ -618,11 +618,14 @@
           </div>
           <button type="button" onclick="app.handleReactivateTicket()" class="px-3 py-1.5 text-xs font-medium bg-amber-600 hover:bg-amber-700 text-white rounded-lg shrink-0 cursor-pointer">Reactivar Ticket</button>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="app.closeModal('modal-admin-edit')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
-          <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer">Guardar Cambios</button>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" onclick="app.handleDeleteTicket()" class="px-3.5 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl cursor-pointer">Eliminar Solicitud</button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="app.closeModal('modal-admin-edit')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+            <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer">Guardar Cambios</button>
+          </div>
         </div>
-      </form>
+        </form>
     </div>
   </div>
 
@@ -1986,6 +1989,17 @@
         await updateDoc(doc(db, 'tickets', id), { status: 'en_proceso', history });
         this.closeModal('modal-admin-edit');
         showToast(`${t.code} reactivado a En Proceso`, 'warning');
+      },
+
+      async handleDeleteTicket() {
+        const id = document.getElementById('ae-id').value;
+        const t = state.tickets.find(x => x.id === id);
+        if (!t) return;
+        if (!confirm(`¿Seguro que deseas eliminar permanentemente la solicitud ${t.code || ''} ("${t.title}")? Esta acción no se puede deshacer.`)) return;
+        await deleteDoc(doc(db, 'tickets', id));
+        this.closeModal('modal-admin-edit');
+        if (state.selectedTicketId === id) this.closeDetailPanel();
+        showToast(`Solicitud ${t.code || ''} eliminada de Firebase`, 'warning');
       },
 
       async handleAddCompany(e) {
