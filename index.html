@@ -1,824 +1,1926 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="light">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BrandFlow FCFS — Gestor Operativo</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF & jsPDF-AutoTable CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
   <style>
-    :root {
-      --bg-app: #f4f6fb;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f8fafc;
-      --text-main: #0f172a;
-      --text-muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #4f46e5;
-      --accent-text: #ffffff;
-      --btn-dark: #0f172a;
-      --btn-dark-text: #ffffff;
-      --danger: #dc2626;
-      --success: #16a34a;
-      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-    }
-
-    [data-theme="dark"] {
-      --bg-app: #0b1120;
-      --bg-surface: #111827;
-      --bg-subtle: #1e293b;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --border: #273549;
-      --accent: #6366f1;
-      --accent-text: #ffffff;
-      --btn-dark: #e2e8f0;
-      --btn-dark-text: #0f172a;
-      --danger: #f87171;
-      --success: #4ade80;
-      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg-app);
-      color: var(--text-main);
-      transition: background 0.2s ease, color 0.2s ease;
-    }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 20px;
-      background: var(--bg-surface);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-    }
-
-    .brand-badge {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--accent);
-      color: var(--accent-text);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 13px;
-    }
-
-    .topbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    button, select, input, textarea {
-      font-family: inherit;
-      color: var(--text-main);
-    }
-
-    button {
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      padding: 8px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      transition: opacity 0.15s ease, background 0.15s ease;
-    }
-
-    button:hover {
-      opacity: 0.92;
-    }
-
-    .btn-primary {
-      background: var(--btn-dark);
-      color: var(--btn-dark-text);
-      border-color: var(--btn-dark);
-    }
-
-    .btn-accent {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
-    }
-
-    .btn-danger {
-      background: transparent;
-      color: var(--danger);
-      border-color: var(--danger);
-    }
-
-    .container {
-      max-width: 1180px;
-      margin: 24px auto;
-      padding: 0 20px 60px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 16px;
-    }
-
-    .card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
-    }
-
-    .card h2, .card h3 {
-      margin: 0 0 12px;
-    }
-
-    .muted {
-      color: var(--text-muted);
-      font-size: 13px;
-    }
-
-    .field {
-      margin-bottom: 12px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .field input, .field select, .field textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      font-size: 14px;
-    }
-
-    .ticket-list {
-      display: grid;
-      gap: 10px;
-    }
-
-    .ticket-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 14px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--bg-subtle);
-      cursor: pointer;
-    }
-
-    .ticket-item:hover {
-      border-color: var(--accent);
-    }
-
-    .pill {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      margin-right: 6px;
-    }
-
-    /* Drawer lateral de detalle de ticket */
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.55);
-      display: none;
-      justify-content: flex-end;
-      z-index: 40;
-    }
-
-    .drawer-backdrop.open {
-      display: flex;
-    }
-
-    .drawer {
-      width: 100%;
-      max-width: 520px;
-      height: 100%;
-      background: var(--bg-surface);
-      border-left: 1px solid var(--border);
-      padding: 20px 20px 84px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      position: relative;
-    }
-
-    .drawer-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-    }
-
-    .guion-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    /* Ajuste clave para que el guion baje siempre hacia abajo sin desbordarse */
-    .guion-box {
-      width: 100%;
-      max-width: 100%;
-      min-height: 90px;
-      max-height: 260px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      font-size: 14px;
-      line-height: 1.55;
-    }
-
-    .drawer-footer {
-      position: fixed;
-      bottom: 0;
-      right: 0;
-      width: 100%;
-      max-width: 520px;
-      padding: 12px 20px;
-      background: var(--bg-surface);
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-    }
-
-    /* Modal de hoja limpia para leer el guion */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 60;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-sheet {
-      width: 100%;
-      max-width: 780px;
-      max-height: 88vh;
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      box-shadow: var(--shadow);
-    }
-
-    .clean-sheet-content {
-      flex: 1;
-      overflow-y: auto;
-      overflow-x: hidden;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      padding: 20px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      font-size: 16px;
-      line-height: 1.7;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .status-msg {
-      margin-top: 10px;
-      font-size: 13px;
-      font-weight: 600;
-    }
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .sidebar-transition { transition: width 0.2s ease, transform 0.25s ease; }
   </style>
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-badge">BF</span>
-      <span>BrandFlow <span class="muted" style="font-weight:500;">FCFS</span></span>
-    </div>
+<body class="min-h-screen antialiased selection:bg-indigo-600 selection:text-white">
 
-    <div class="topbar-actions">
-      <button type="button" id="btnToggleTheme" onclick="toggleTheme()">Modo noche</button>
-      <button type="button" onclick="setView('operacion')">Operación</button>
-      <button type="button" onclick="setView('horarios')">Horarios de enfoque</button>
-      <button type="button" onclick="setView('admin')">Consola Admin</button>
-      <button type="button" class="btn-accent" onclick="respaldarYLimpiarFinalizados()">Respaldar y limpiar finalizados</button>
-    </div>
-  </header>
+  <!-- ==================== PANTALLA DE CARGA INICIAL ==================== -->
+  <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-50 flex flex-col items-center justify-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm animate-pulse">BF</div>
+    <p class="text-xs font-medium text-slate-500">Conectando con BrandFlow FCFS...</p>
+  </div>
 
-  <main class="container">
-    <div id="globalNotice" class="card" style="display:none;"></div>
-
-    <!-- VISTA 1: OPERACIÓN Y TICKETS -->
-    <section id="view-operacion">
-      <div class="grid-2">
-        <div class="card">
-          <h3>Nuevo ticket</h3>
-          <div class="field">
-            <label>Título</label>
-            <input type="text" id="ticketTitle" placeholder="Ej. Reel campaña diciembre" />
-          </div>
-          <div class="field">
-            <label>Empresa</label>
-            <select id="ticketCompany">
-              <option value="Empresa Demo">Empresa Demo</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Departamento</label>
-            <select id="ticketDept">
-              <option value="Edición">Edición</option>
-              <option value="Diseño">Diseño</option>
-              <option value="Marketing">Marketing</option>
-              <option value="Webmaster">Webmaster</option>
-              <option value="Directiva">Directiva</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Asignado a</label>
-            <input type="text" id="ticketAssignee" value="Rafael Caro" />
-          </div>
-          <div class="field">
-            <label>Guion / Indicaciones</label>
-            <textarea id="ticketScript" rows="4" placeholder="Escribe aquí el guion o indicaciones..."></textarea>
-          </div>
-          <button type="button" class="btn-primary" onclick="crearTicket()">Crear ticket</button>
-        </div>
-
-        <div class="card">
-          <h3>Solicitudes activas</h3>
-          <p class="muted">Haz clic en cualquier solicitud para ver el detalle, abrir el guion en hoja limpia o iniciar.</p>
-          <div id="ticketsContainer" class="ticket-list"></div>
-          <div id="syncLog" class="status-msg muted"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- VISTA 2: HORARIOS DE ENFOQUE POR ROL -->
-    <section id="view-horarios" style="display:none;">
-      <div class="card">
-        <h3>Horarios de enfoque por rol</h3>
-        <p class="muted">
-          Cada rol operativo tiene su horario de enfoque definido. El rol de <strong>Gerente</strong> no tiene restricción de horario de enfoque.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Rol</th>
-              <th>Días</th>
-              <th>Horario de enfoque</th>
-              <th>Estado actual</th>
-            </tr>
-          </thead>
-          <tbody id="focusScheduleBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- VISTA 3: CONSOLA ADMIN (WEBHOOK APPS SCRIPT Y GOOGLE SHEET) -->
-    <section id="view-admin" style="display:none;">
-      <div class="card">
-        <h3>Conexión con Google Apps Script / Google Sheets</h3>
-        <p class="muted">
-          Pega aquí la URL de implementación web de tu Google Apps Script para sincronizar respaldos de tickets finalizados hacia tu Google Sheets antes de limpiarlos.
-        </p>
-        <div class="field">
-          <label>URL Web App de Google Apps Script</label>
-          <input type="url" id="appsScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-        <div class="field">
-          <label>Nombre o ID de pestaña en Google Sheets</label>
-          <input type="text" id="sheetTabName" value="Backup_Tickets" />
-        </div>
-        <button type="button" class="btn-primary" onclick="guardarConfigScript()">Guardar configuración</button>
-        <button type="button" class="btn-accent" onclick="respaldarYLimpiarFinalizados()">Ejecutar respaldo y limpieza ahora</button>
-        <div id="adminStatus" class="status-msg"></div>
-      </div>
-    </section>
-  </main>
-
-  <!-- DRAWER LATERAL DE TICKET -->
-  <aside id="ticketDrawer" class="drawer-backdrop" onclick="cerrarDrawerBackdrop(event)">
-    <div class="drawer">
-      <div class="drawer-header">
+  <!-- ==================== PANTALLA DE LOGIN ==================== -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-white to-indigo-50/40">
+    <div class="w-full max-w-sm bg-white border border-slate-200/90 rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-base mx-auto shadow-xs">BF</div>
         <div>
-          <span class="pill" id="drawerCode">TK-101</span>
-          <strong id="drawerDept">Master</strong>
+          <h1 class="text-lg font-bold text-slate-900 tracking-tight">BrandFlow <span class="text-slate-400 font-normal">FCFS</span></h1>
+          <p id="auth-subtitle" class="text-xs text-slate-500 mt-0.5">Inicia sesión con tu cuenta corporativa</p>
         </div>
-        <button type="button" onclick="cerrarDrawer()">✕</button>
       </div>
 
-      <div style="margin-bottom:12px;">
-        <span class="pill" id="drawerStatus">En Cola</span>
-        <span class="pill" id="drawerCompany">Empresa Demo</span>
-      </div>
-
-      <h2 id="drawerTitle" style="margin:0 0 6px;">Título</h2>
-      <div id="drawerMeta" class="muted" style="margin-bottom:18px;"></div>
-
-      <div class="guion-toolbar">
-        <label style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">
-          Guion / Indicaciones
-        </label>
-        <button type="button" class="btn-accent" onclick="abrirHojaLimpia()">Ver en hoja limpia</button>
-      </div>
-
-      <div id="drawerGuion" class="guion-box"></div>
-
-      <div style="margin-top:18px;">
-        <label style="display:block;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px;">
-          Historial de bitácora
-        </label>
-        <div id="drawerHistory" class="muted"></div>
-      </div>
-
-      <div class="drawer-footer">
-        <button type="button" onclick="marcarFinalizadoActual()">Marcar finalizado</button>
-        <button type="button" class="btn-primary" onclick="iniciarTicketActual()">Iniciar</button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- MODAL HOJA LIMPIA PARA GUION -->
-  <div id="cleanSheetModal" class="modal-backdrop" onclick="cerrarHojaLimpiaBackdrop(event)">
-    <div class="modal-sheet">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+      <form id="auth-form" onsubmit="app.handleAuthSubmit(event)" class="space-y-4">
+        <div id="auth-name-wrap" class="hidden">
+          <label class="block text-xs font-medium text-slate-700 mb-1">Tu nombre completo</label>
+          <input type="text" id="auth-name" placeholder="Ej. Steven (Gerente)" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15" />
+        </div>
         <div>
-          <strong id="cleanSheetTitle">Guion en hoja limpia</strong>
-          <div id="cleanSheetSub" class="muted"></div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Correo electrónico</label>
+          <input type="email" id="auth-email" required placeholder="tu@empresa.com" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15" />
         </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn-primary" onclick="copiarGuionLimpio()">Copiar guion</button>
-          <button type="button" onclick="cerrarHojaLimpia()">Cerrar</button>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Contraseña</label>
+          <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15" />
         </div>
+
+        <p id="auth-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+
+        <button type="submit" id="auth-submit-btn" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium py-2.5 rounded-xl shadow-xs transition-colors cursor-pointer">
+          Iniciar Sesión
+        </button>
+      </form>
+
+      <div class="pt-2 border-t border-slate-100 text-center">
+        <button type="button" onclick="app.toggleSuperadminSetup()" id="auth-toggle-btn" class="text-[11px] font-medium text-slate-400 hover:text-indigo-600 transition-colors cursor-pointer">
+          Primera vez: Crear cuenta Superadmin
+        </button>
       </div>
-      <div id="cleanSheetBody" class="clean-sheet-content"></div>
     </div>
   </div>
 
-  <script>
-    const STORAGE_KEY = "brandflow_fcfs_state_v1";
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex bg-slate-50">
 
-    const FOCUS_SCHEDULES = [
-      { role: "Supervisor", days: "Lunes a Sábado", window: "08:00 - 12:00" },
-      { role: "Editor", days: "Lunes a Sábado", window: "09:00 - 13:00" },
-      { role: "Diseñador", days: "Lunes a Sábado", window: "14:00 - 18:00" },
-      { role: "Marketing (futuro)", days: "Lunes a Sábado", window: "09:00 - 12:00" },
-      { role: "Webmaster (futuro)", days: "Lunes a Sábado", window: "10:00 - 13:00" }
-    ];
+    <!-- Backdrop móvil para el drawer -->
+    <div id="sidebar-backdrop" onclick="app.toggleSidebar(false)" class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs hidden lg:hidden"></div>
 
-    let state = cargarEstado();
-    let selectedTicketId = null;
+    <!-- ==================== MENÚ LATERAL COLAPSABLE ==================== -->
+    <aside id="sidebar" class="sidebar-transition fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 -translate-x-full lg:translate-x-0 overflow-hidden">
+      <!-- Logo Sidebar -->
+      <div class="h-14 px-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">BF</div>
+          <div class="leading-tight truncate">
+            <span class="font-bold text-sm tracking-tight text-slate-900 block">BrandFlow <span class="text-slate-400 font-normal">FCFS</span></span>
+            <span id="sidebar-role-label" class="text-[10px] text-slate-500 block truncate">Operación</span>
+          </div>
+        </div>
+        <button onclick="app.toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
 
-    function cargarEstado() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return {
-        theme: "light",
-        appsScriptUrl: "",
-        sheetTabName: "Backup_Tickets",
-        tickets: [
-          {
-            id: "TK-101",
-            title: "Pruebas",
-            company: "Empresa Demo",
-            dept: "Edición",
-            assignee: "Rafael Caro",
-            status: "En Cola",
-            createdAt: "1 de dic · 05:07 p. m.",
-            script: "ashgdvfsjafVKHASVFkhabdsñkfBÑKDJSABFÑKJbdkñjgfjdsbkjgBLKJD",
-            history: ["1/12 17:07 — Solicitud creada"]
-          }
-        ]
-      };
-    }
+      <!-- Navegación agrupada por bloques -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-5">
+        <!-- Generado dinámicamente según rol -->
+      </nav>
 
-    function guardarEstado() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function aplicarTema() {
-      document.documentElement.setAttribute("data-theme", state.theme || "light");
-      const btn = document.getElementById("btnToggleTheme");
-      if (btn) {
-        btn.textContent = state.theme === "dark" ? "Modo día" : "Modo noche";
-      }
-    }
-
-    function toggleTheme() {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      aplicarTema();
-      guardarEstado();
-    }
-
-    function setView(viewName) {
-      ["operacion", "horarios", "admin"].forEach((v) => {
-        const el = document.getElementById("view-" + v);
-        if (el) el.style.display = v === viewName ? "block" : "none";
-      });
-      if (viewName === "horarios") renderSchedules();
-      if (viewName === "admin") {
-        document.getElementById("appsScriptUrl").value = state.appsScriptUrl || "";
-        document.getElementById("sheetTabName").value = state.sheetTabName || "Backup_Tickets";
-      }
-    }
-
-    function renderSchedules() {
-      const tbody = document.getElementById("focusScheduleBody");
-      const now = new Date();
-      const minutesNow = now.getHours() * 60 + now.getMinutes();
-
-      tbody.innerHTML = FOCUS_SCHEDULES.map((item) => {
-        const [startStr, endStr] = item.window.split("-").map((s) => s.trim());
-        const [sh, sm] = startStr.split(":").map(Number);
-        const [eh, em] = endStr.split(":").map(Number);
-        const startMin = sh * 60 + sm;
-        const endMin = eh * 60 + em;
-        const isDayAllowed = now.getDay() >= 1 && now.getDay() <= 6;
-        const active = isDayAllowed && minutesNow >= startMin && minutesNow <= endMin;
-
-        return `
-          <tr>
-            <td><strong>${escapeHtml(item.role)}</strong></td>
-            <td>${escapeHtml(item.days)}</td>
-            <td>${escapeHtml(item.window)}</td>
-            <td>${active ? '<span class="pill" style="color:var(--success);">Enfoque activo</span>' : '<span class="pill">Fuera de enfoque</span>'}</td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    function crearTicket() {
-      const title = document.getElementById("ticketTitle").value.trim();
-      const company = document.getElementById("ticketCompany").value;
-      const dept = document.getElementById("ticketDept").value;
-      const assignee = document.getElementById("ticketAssignee").value.trim() || "Sin asignar";
-      const script = document.getElementById("ticketScript").value;
-
-      if (!title) {
-        alert("Escribe un título para el ticket.");
-        return;
-      }
-
-      const nextNum = 101 + state.tickets.length;
-      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      const newTicket = {
-        id: "TK-" + nextNum,
-        title,
-        company,
-        dept,
-        assignee,
-        status: "En Cola",
-        createdAt: "Hoy · " + nowStr,
-        script,
-        history: [nowStr + " — Solicitud creada"]
-      };
-
-      state.tickets.unshift(newTicket);
-      guardarEstado();
-      document.getElementById("ticketTitle").value = "";
-      document.getElementById("ticketScript").value = "";
-      renderTickets();
-      abrirDrawer(newTicket.id);
-    }
-
-    function renderTickets() {
-      const container = document.getElementById("ticketsContainer");
-      if (!state.tickets.length) {
-        container.innerHTML = '<p class="muted">No hay tickets activos en este momento.</p>';
-        return;
-      }
-
-      container.innerHTML = state.tickets.map((t) => `
-        <div class="ticket-item" onclick="abrirDrawer('${escapeHtml(t.id)}')">
-          <div>
-            <div>
-              <span class="pill">${escapeHtml(t.id)}</span>
-              <strong>${escapeHtml(t.title)}</strong>
-            </div>
-            <div class="muted" style="margin-top:4px;">
-              Asignado a <strong>${escapeHtml(t.assignee)}</strong> · ${escapeHtml(t.dept)} · ${escapeHtml(t.createdAt)}
+      <!-- Footer Sidebar: Usuario actual -->
+      <div class="p-3 border-t border-slate-100 bg-slate-50/70 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="sidebar-avatar" class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">US</div>
+            <div class="min-w-0 leading-tight">
+              <p id="sidebar-user-name" class="text-xs font-semibold text-slate-900 truncate">Usuario</p>
+              <p id="sidebar-user-email" class="text-[10px] text-slate-500 truncate">correo@empresa.com</p>
             </div>
           </div>
-          <span class="pill">${escapeHtml(t.status)}</span>
+          <button onclick="app.logout()" title="Cerrar sesión" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
         </div>
-      `).join("");
+      </div>
+    </aside>
+
+    <!-- ==================== COLUMNA DERECHA (TOPBAR + MAIN) ==================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- BARRA SUPERIOR ULTRA LIMPIA -->
+      <header class="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <!-- Botón Hamburguesa -->
+          <button onclick="app.toggleSidebar()" class="p-2 -ml-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer shrink-0" title="Mostrar / ocultar menú">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <h1 id="topbar-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Todos los Tickets</h1>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Píldora Enfoque de Hoy -->
+          <button onclick="app.openScheduleModal()" id="daily-focus-pill" class="hidden sm:inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200/80 text-indigo-900 text-xs font-medium px-3 py-1.5 rounded-full transition-colors cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+            <span id="daily-focus-text">Enfoque de Hoy: Sin definir</span>
+          </button>
+
+          <!-- Botón Nueva Solicitud -->
+          <button onclick="app.openNewTicketModal()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-2 rounded-xl shadow-xs transition-all cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Nueva Solicitud</span>
+            <span class="sm:hidden">Nueva</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Píldora Enfoque móvil -->
+      <div class="sm:hidden bg-indigo-50/80 border-b border-indigo-100 px-4 py-1.5 flex items-center justify-between">
+        <span id="daily-focus-text-mobile" class="text-[11px] font-medium text-indigo-900 truncate">Enfoque de Hoy</span>
+        <button onclick="app.openScheduleModal()" class="text-[11px] font-semibold text-indigo-700 underline cursor-pointer">Horario</button>
+      </div>
+
+      <!-- CONTENIDO PRINCIPAL -->
+      <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+        <!-- ==================== VISTA: TICKETS ==================== -->
+        <section id="view-tickets" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p id="view-desc" class="text-xs text-slate-500">Ordenados por llegada (FCFS) con prioridad absoluta para Directiva.</p>
+            <span id="tickets-counter" class="text-xs font-medium text-slate-500 bg-white border border-slate-200 px-3 py-1 rounded-lg w-fit">0 solicitudes</span>
+          </div>
+
+          <!-- Barra de Filtros Múltiples Minimalista -->
+          <div id="filter-bar" class="hidden bg-white border border-slate-200/90 rounded-2xl p-3.5 space-y-3 shadow-2xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-center">
+              <!-- Buscador -->
+              <div class="relative sm:col-span-2 lg:col-span-3">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="f-search" oninput="app.setFilter('search', this.value)" placeholder="Buscar ticket, título o editor..." class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-400 transition-all" />
+              </div>
+              <!-- Estado -->
+              <div class="lg:col-span-2">
+                <select id="f-status" onchange="app.setFilter('status', this.value)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:bg-white focus:border-indigo-400 cursor-pointer">
+                  <option value="Todos">Todos los estados</option>
+                  <option value="en_cola">En Cola</option>
+                  <option value="en_proceso">En Proceso</option>
+                  <option value="rev_supervisor">Revisión Supervisor</option>
+                  <option value="rev_marketing">Revisión Marketing</option>
+                  <option value="para_publicar">Para Publicar</option>
+                  <option value="finalizado">Finalizado</option>
+                  <option value="publicado">Publicado</option>
+                </select>
+              </div>
+              <!-- Empresa -->
+              <div class="lg:col-span-2">
+                <select id="f-company" onchange="app.setFilter('company', this.value)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:bg-white focus:border-indigo-400 cursor-pointer">
+                  <option value="Todos">Todas las Empresas</option>
+                </select>
+              </div>
+              <!-- Colaborador -->
+              <div class="lg:col-span-2">
+                <select id="f-collab" onchange="app.setFilter('collab', this.value)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:bg-white focus:border-indigo-400 cursor-pointer">
+                  <option value="Todos">Todos los colaboradores</option>
+                </select>
+              </div>
+              <!-- Fechas -->
+              <div class="sm:col-span-2 lg:col-span-3 flex items-center gap-1.5">
+                <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 flex-1 min-w-0">
+                  <span class="text-[10px] font-medium text-slate-400 shrink-0">Desde:</span>
+                  <input type="date" id="f-from" onchange="app.setFilter('from', this.value)" class="w-full text-[11px] bg-transparent text-slate-700 focus:outline-none min-w-0 cursor-pointer" />
+                </div>
+                <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 flex-1 min-w-0">
+                  <span class="text-[10px] font-medium text-slate-400 shrink-0">Hasta:</span>
+                  <input type="date" id="f-to" onchange="app.setFilter('to', this.value)" class="w-full text-[11px] bg-transparent text-slate-700 focus:outline-none min-w-0 cursor-pointer" />
+                </div>
+              </div>
+            </div>
+            <div id="filter-clear-row" class="hidden flex justify-end pt-1 border-t border-slate-100">
+              <button onclick="app.clearFilters()" class="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-3 h-3"></i> Limpiar filtros
+              </button>
+            </div>
+          </div>
+
+          <!-- Bloque Urgentes Directiva -->
+          <div id="directiva-block" class="hidden rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/90 to-rose-50/60 p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-rose-800">Prioridad Máxima · Directiva</h2>
+              </div>
+              <span class="text-[11px] text-amber-800 font-medium hidden sm:inline">Salta al #1 · Descuenta 1 crédito a la empresa</span>
+            </div>
+            <div id="directiva-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Lista principal de tickets -->
+          <div id="tickets-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ==================== VISTA: MI ROI (Solo Edición y Diseño) ==================== -->
+        <section id="view-roi" class="hidden space-y-6">
+          <div id="roi-hero-card" class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-2xs"></div>
+          <div class="space-y-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Desglose por Empresa Asignada (Mes Actual)</h2>
+            <div id="roi-companies-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200">
+              <h2 class="text-sm font-bold text-slate-900">Entregables Finalizados del Mes</h2>
+              <p class="text-xs text-slate-500">Incluidos con enlace directo a Drive en tu informe PDF.</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm border-collapse">
+                <thead class="bg-slate-50 text-slate-500 text-xs border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-4 font-medium">ID</th>
+                    <th class="py-2.5 px-4 font-medium">Empresa</th>
+                    <th class="py-2.5 px-4 font-medium">Título</th>
+                    <th class="py-2.5 px-4 font-medium">Fecha</th>
+                    <th class="py-2.5 px-4 font-medium">Google Drive</th>
+                  </tr>
+                </thead>
+                <tbody id="roi-files-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: ROI DEL EQUIPO (Exclusivo Supervisor Edición) ==================== -->
+        <section id="view-team-roi" class="hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+            <div class="space-y-1">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">Exclusivo Supervisor · Edición</span>
+              <h2 class="text-xl font-bold text-slate-900">ROI del Equipo de Edición</h2>
+              <p class="text-xs sm:text-sm text-slate-500">Rendimiento mensual consolidado de editores y supervisor.</p>
+            </div>
+            <button onclick="app.downloadTeamROIPDF()" class="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              <span>Descargar PDF Consolidado del Equipo</span>
+            </button>
+          </div>
+          <div id="team-roi-cards" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        </section>
+
+        <!-- ==================== VISTA: CONSOLA ADMIN (Solo Superadmin) ==================== -->
+        <section id="view-admin" class="hidden space-y-6">
+          <!-- Sincronización manual con Google Sheets -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <h2 class="text-sm font-bold text-slate-900">Respaldo a Google Sheets (Historial Finalizados)</h2>
+              </div>
+              <p id="admin-sync-info" class="text-xs text-slate-500">Envía todos los tickets finalizados y publicados a tu hoja de cálculo.</p>
+            </div>
+            <button onclick="app.syncToGoogleSheets()" class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer">
+              <i data-lucide="database" class="w-4 h-4"></i>
+              <span>Sincronizar Finalizados a Google Sheets ahora</span>
+            </button>
+          </div>
+
+          <!-- Horario de Enfoque Diario -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Horario de Enfoque Diario (Lunes a Sábado)</h2>
+              <p class="text-xs text-slate-500">Se guarda en tiempo real y se muestra a todo el equipo en la barra superior.</p>
+            </div>
+            <div id="admin-schedule-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Empresas y Créditos (SOLO Edición y Diseño, SIN Webmaster) -->
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Empresas, Google Docs y Créditos Mensuales</h2>
+                <p class="text-xs text-slate-500">Créditos exclusivos para Edición y Diseño. Marketing y Webmaster son libres.</p>
+              </div>
+              <button onclick="app.openModal('modal-new-company')" class="text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl shrink-0 cursor-pointer">+ Empresa</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm border-collapse">
+                <thead class="bg-slate-50 text-slate-500 text-xs border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4 font-medium">Empresa & Google Doc</th>
+                    <th class="py-3 px-4 font-medium w-28">Créd. Edición</th>
+                    <th class="py-3 px-4 font-medium w-28">Créd. Diseño</th>
+                    <th class="py-3 px-4 font-medium">Editor</th>
+                    <th class="py-3 px-4 font-medium">Diseñador</th>
+                    <th class="py-3 px-4 font-medium w-12"></th>
+                  </tr>
+                </thead>
+                <tbody id="admin-companies-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Equipo y Roles (Crea usuarios reales en Firebase Auth) -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Equipo y Roles</h2>
+                <p class="text-xs text-slate-500">Cambia roles al instante sin afectar el acceso.</p>
+              </div>
+              <div id="admin-users-list" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 h-fit">
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Crear Usuario Nuevo</h3>
+              <p class="text-[11px] text-slate-500 mb-4">Crea el acceso real con correo y contraseña sin cerrar tu sesión.</p>
+              <form onsubmit="app.handleCreateTeamUser(event)" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Nombre completo</label>
+                  <input type="text" id="nu-name" required placeholder="Ej. Andrés Gómez" class="w-full text-xs sm:text-sm border border-slate-200 rounded-xl px-3 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Correo electrónico</label>
+                  <input type="email" id="nu-email" required placeholder="andres@empresa.com" class="w-full text-xs sm:text-sm border border-slate-200 rounded-xl px-3 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Contraseña temporal (mín. 6)</label>
+                  <input type="password" id="nu-pass" required minlength="6" placeholder="••••••••" class="w-full text-xs sm:text-sm border border-slate-200 rounded-xl px-3 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Rol</label>
+                  <select id="nu-role" class="w-full text-xs sm:text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                    <option value="editor">Editor (Edición)</option>
+                    <option value="supervisor_edicion">Supervisor Edición</option>
+                    <option value="disenador">Diseñador (Diseño)</option>
+                    <option value="webmaster">Webmaster</option>
+                    <option value="marketing">Marketing</option>
+                    <option value="superadmin">Superadmin</option>
+                  </select>
+                </div>
+                <button type="submit" id="nu-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium py-2.5 rounded-xl cursor-pointer transition-colors">
+                  Crear Acceso
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== PANEL LATERAL DERECHO DE DETALLE ==================== -->
+  <div id="detail-backdrop" onclick="app.closeDetailPanel()" class="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-xs hidden"></div>
+  <aside id="detail-panel" class="fixed top-0 right-0 z-50 h-screen w-full max-w-md bg-white border-l border-slate-200 shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="dp-code" class="text-xs font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">TK-000</span>
+        <span id="dp-company" class="text-xs font-semibold text-slate-900 truncate">Empresa</span>
+      </div>
+      <button onclick="app.closeDetailPanel()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="dp-body" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
+    <div id="dp-footer" class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2 shrink-0"></div>
+  </aside>
+
+  <!-- ==================== MODALES ==================== -->
+
+  <!-- Modal: Horario Semanal -->
+  <div id="modal-schedule" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i>
+          <h3 class="text-sm font-bold text-slate-900">Horario Semanal de Enfoque</h3>
+        </div>
+        <button onclick="app.closeModal('modal-schedule')" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div id="modal-schedule-list" class="p-5 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Nueva Solicitud -->
+  <div id="modal-new-ticket" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-sm font-bold text-slate-900">Nueva Solicitud FCFS</h3>
+        <button onclick="app.closeModal('modal-new-ticket')" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form onsubmit="app.handleCreateTicket(event)" class="p-5 space-y-4 overflow-y-auto">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Empresa</label>
+            <select id="nt-company" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Departamento</label>
+            <select id="nt-dept" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white">
+              <option value="Edición">Edición</option>
+              <option value="Diseño">Diseño</option>
+              <option value="Webmaster">Webmaster</option>
+              <option value="Marketing">Marketing</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Título de la solicitud</label>
+          <input type="text" id="nt-title" required placeholder="Ej. Reel testimonial o Cambio de banner web" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Guion / Indicaciones (Se guarda en la subtab de Guion del Doc)</label>
+          <textarea id="nt-script" rows="3" placeholder="Escribe aquí el guion o las indicaciones..." class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"></textarea>
+        </div>
+        <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-amber-200 bg-amber-50/60 cursor-pointer">
+          <div>
+            <span class="text-xs font-semibold text-amber-900 block">¿Es solicitud de Directiva?</span>
+            <span class="text-[11px] text-amber-700">Prioridad máxima absoluta · Salta al #1 · Descuenta 1 crédito a la empresa</span>
+          </div>
+          <input type="checkbox" id="nt-directiva" class="w-4 h-4 mt-0.5 accent-rose-600 rounded" />
+        </label>
+        <label class="flex items-start justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+          <div>
+            <span class="text-xs font-semibold text-slate-800 block">¿Esta solicitud debe ser publicada?</span>
+            <span class="text-[11px] text-slate-500">Si se marca, al aprobarla pasará a "Para Publicar". Si no, irá directo a "Historial".</span>
+          </div>
+          <input type="checkbox" id="nt-publish" checked class="w-4 h-4 mt-0.5 accent-indigo-600 rounded" />
+        </label>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="app.closeModal('modal-new-ticket')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer">Crear y registrar en Doc</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Enviar a Revisión (Bloqueo obligatorio Drive) -->
+  <div id="modal-review" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div id="mr-header" class="px-5 py-4 border-b border-rose-100 bg-rose-50/70 flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 font-bold">!</div>
+        <div>
+          <h3 id="mr-title" class="text-sm font-bold text-slate-900">Link de Google Drive obligatorio</h3>
+          <p class="text-[11px] text-rose-700 font-medium">Pega el enlace del archivo terminado antes de enviar</p>
+        </div>
+      </div>
+      <form onsubmit="app.handleConfirmReview(event)" class="p-5 space-y-4">
+        <input type="hidden" id="mr-ticket-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Link de Google Drive *</label>
+          <input type="url" id="mr-drive" required placeholder="https://drive.google.com/file/d/..." class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="app.closeModal('modal-review')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer">Enviar a Revisión</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Edición Total Superadmin -->
+  <div id="modal-admin-edit" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 text-white uppercase">Superadmin</span>
+          <h3 class="text-sm font-bold text-slate-900">Edición Total del Ticket</h3>
+        </div>
+        <button onclick="app.closeModal('modal-admin-edit')" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form onsubmit="app.handleAdminEditSave(event)" class="p-5 space-y-3.5 overflow-y-auto">
+        <input type="hidden" id="ae-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Título</label>
+          <input type="text" id="ae-title" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Empresa</label>
+            <select id="ae-company" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Departamento</label>
+            <select id="ae-dept" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white">
+              <option value="Edición">Edición</option>
+              <option value="Diseño">Diseño</option>
+              <option value="Webmaster">Webmaster</option>
+              <option value="Marketing">Marketing</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Responsable</label>
+            <select id="ae-assignee" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Fecha / Hora creación</label>
+            <input type="datetime-local" id="ae-created" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Estado</label>
+            <select id="ae-status" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white">
+              <option value="en_cola">En Cola</option>
+              <option value="en_proceso">En Proceso</option>
+              <option value="rev_supervisor">Revisión Supervisor</option>
+              <option value="rev_marketing">Revisión Marketing</option>
+              <option value="para_publicar">Para Publicar</option>
+              <option value="finalizado">Finalizado (Historial)</option>
+              <option value="publicado">Publicado (Historial)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Link Google Drive</label>
+            <input type="url" id="ae-drive" placeholder="https://drive.google.com/..." class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Guion / Indicaciones</label>
+          <textarea id="ae-script" rows="2" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"></textarea>
+        </div>
+        <div class="flex items-center gap-4 pt-1">
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" id="ae-directiva" class="accent-rose-600" /> Es Directiva
+          </label>
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" id="ae-publish" class="accent-indigo-600" /> Debe ser publicado
+          </label>
+        </div>
+        <div id="ae-reactivate-box" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-amber-900">Ticket en Historial</p>
+            <p class="text-[11px] text-amber-700">Lo devuelve a "En Proceso" y ajusta el ROI.</p>
+          </div>
+          <button type="button" onclick="app.handleReactivateTicket()" class="px-3 py-1.5 text-xs font-medium bg-amber-600 hover:bg-amber-700 text-white rounded-lg shrink-0 cursor-pointer">Reactivar Ticket</button>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="app.closeModal('modal-admin-edit')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nueva Empresa -->
+  <div id="modal-new-company" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Agregar Empresa</h3>
+        <button onclick="app.closeModal('modal-new-company')" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form onsubmit="app.handleAddCompany(event)" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nombre de la Empresa</label>
+          <input type="text" id="nc-name" required placeholder="Ej. Master" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Enlace del Google Doc (Bitácora)</label>
+          <input type="url" id="nc-doc" required placeholder="https://docs.google.com/document/d/..." class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Créditos Edición</label>
+            <input type="number" id="nc-ed" value="8" min="0" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Créditos Diseño</label>
+            <input type="number" id="nc-ds" value="10" min="0" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="app.closeModal('modal-new-company')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer">Guardar Empresa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== FIREBASE + LÓGICA DE PRODUCCIÓN ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+      createUserWithEmailAndPassword, signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, getDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // --- 1. CREDENCIALES REALES ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyBK_o60T9KguKWFWVgPkMPwhDFcMwaPaOw",
+      authDomain: "fcfs-branding.firebaseapp.com",
+      projectId: "fcfs-branding",
+      storageBucket: "fcfs-branding.firebasestorage.app",
+      messagingSenderId: "26441660900",
+      appId: "1:26441660900:web:ea9d8c6729910f5613aff1"
+    };
+
+    const APPS_SCRIPT_URL = "https://script.google.com/a/macros/wearesolutions.com/s/AKfycbx4LZrAMMm-M34SZrFS9NMg8K8uMxs43xA2JEkrCYj16vyzmhCssmNtLaL89FHiDtrE/exec";
+
+    const mainApp = initializeApp(firebaseConfig);
+    const auth = getAuth(mainApp);
+    const db = getFirestore(mainApp);
+
+    // App secundaria para crear usuarios sin cerrar sesión del Superadmin
+    const secondaryApp = initializeApp(firebaseConfig, "SecondaryApp");
+    const secondaryAuth = getAuth(secondaryApp);
+
+    // --- 2. ESTADO GLOBAL EN TIEMPO REAL ---
+    const state = {
+      authUser: null,
+      profile: null,
+      isSetupMode: false,
+      sidebarCollapsedDesktop: false,
+      currentTab: 'todos',
+      selectedTicketId: null,
+      users: [],
+      companies: [],
+      tickets: [],
+      schedule: { Lunes: '', Martes: '', Miércoles: '', Jueves: '', Viernes: '', Sábado: '' },
+      filters: { search: '', status: 'Todos', company: 'Todos', collab: 'Todos', from: '', to: '' },
+      unsubs: []
+    };
+
+    const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const ROLE_LABELS = {
+      superadmin: 'Superadmin',
+      supervisor_edicion: 'Supervisor Edición',
+      editor: 'Editor',
+      disenador: 'Diseñador',
+      marketing: 'Marketing',
+      webmaster: 'Webmaster'
+    };
+
+    // --- 3. UTILIDADES ---
+    function showToast(msg, type = 'dark') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'success' ? 'bg-emerald-600 text-white' :
+                  type === 'warning' ? 'bg-amber-600 text-white' :
+                  type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white';
+      el.className = `${cls} text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-all duration-300 translate-y-2 opacity-0`;
+      el.textContent = msg;
+      box.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
     }
 
-    function abrirDrawer(ticketId) {
-      const ticket = state.tickets.find((t) => t.id === ticketId);
-      if (!ticket) return;
-      selectedTicketId = ticket.id;
-
-      document.getElementById("drawerCode").textContent = ticket.id;
-      document.getElementById("drawerDept").textContent = ticket.dept;
-      document.getElementById("drawerStatus").textContent = ticket.status;
-      document.getElementById("drawerCompany").textContent = ticket.company;
-      document.getElementById("drawerTitle").textContent = ticket.title;
-      document.getElementById("drawerMeta").textContent = `Asignado a ${ticket.assignee} · Creado ${ticket.createdAt}`;
-      document.getElementById("drawerGuion").textContent = ticket.script || "Sin guion registrado.";
-      document.getElementById("drawerHistory").innerHTML = (ticket.history || [])
-        .map((h) => `<div style="margin-bottom:6px;">${escapeHtml(h)}</div>`)
-        .join("");
-
-      document.getElementById("ticketDrawer").classList.add("open");
+    function nowShort() {
+      const d = new Date();
+      return d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit' }) + ' ' +
+             d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
     }
 
-    function cerrarDrawer() {
-      document.getElementById("ticketDrawer").classList.remove("open");
+    function formatDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d)) return iso;
+      return d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) + ' · ' +
+             d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
     }
 
-    function cerrarDrawerBackdrop(e) {
-      if (e.target.id === "ticketDrawer") cerrarDrawer();
+    function getInitials(name) {
+      return (name || 'US').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
     }
 
-    function iniciarTicketActual() {
-      const ticket = state.tickets.find((t) => t.id === selectedTicketId);
-      if (!ticket) return;
-      ticket.status = "En Proceso";
-      ticket.history = ticket.history || [];
-      ticket.history.push(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " — Ticket iniciado");
-      guardarEstado();
-      renderTickets();
-      abrirDrawer(ticket.id);
+    function getTodayDayName() {
+      const map = ['Lunes', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      return map[new Date().getDay()] || 'Lunes';
     }
 
-    function marcarFinalizadoActual() {
-      const ticket = state.tickets.find((t) => t.id === selectedTicketId);
-      if (!ticket) return;
-      ticket.status = "Finalizado";
-      ticket.history = ticket.history || [];
-      ticket.history.push(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " — Marcado como finalizado");
-      guardarEstado();
-      renderTickets();
-      abrirDrawer(ticket.id);
+    function getTodayFocusCompanyName() {
+      const day = getTodayDayName();
+      const val = state.schedule[day];
+      if (!val) return '';
+      const comp = state.companies.find(c => c.id === val || c.name === val);
+      return comp ? comp.name : val;
     }
 
-    function abrirHojaLimpia() {
-      const ticket = state.tickets.find((t) => t.id === selectedTicketId);
-      if (!ticket) return;
-      document.getElementById("cleanSheetTitle").textContent = `${ticket.id} — ${ticket.title}`;
-      document.getElementById("cleanSheetSub").textContent = `${ticket.dept} · Asignado a ${ticket.assignee}`;
-      document.getElementById("cleanSheetBody").textContent = ticket.script || "Sin guion registrado.";
-      document.getElementById("cleanSheetModal").classList.add("open");
-    }
+    function getCompany(id) { return state.companies.find(c => c.id === id) || null; }
+    function getUser(id) { return state.users.find(u => u.id === id) || null; }
 
-    function cerrarHojaLimpia() {
-      document.getElementById("cleanSheetModal").classList.remove("open");
-    }
-
-    function cerrarHojaLimpiaBackdrop(e) {
-      if (e.target.id === "cleanSheetModal") cerrarHojaLimpia();
-    }
-
-    async function copiarGuionLimpio() {
-      const text = document.getElementById("cleanSheetBody").textContent || "";
+    // --- 4. PUENTE SILENCIOSO CON GOOGLE APPS SCRIPT ---
+    function callAppsScript(payload) {
       try {
-        await navigator.clipboard.writeText(text);
-        alert("Guion copiado al portapapeles.");
+        fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        }).catch(err => console.warn('Apps Script bg warning:', err));
       } catch (e) {
-        alert("Selecciona y copia el texto directamente desde la hoja limpia.");
+        console.warn('Apps Script error:', e);
       }
     }
 
-    function guardarConfigScript() {
-      state.appsScriptUrl = document.getElementById("appsScriptUrl").value.trim();
-      state.sheetTabName = document.getElementById("sheetTabName").value.trim() || "Backup_Tickets";
-      guardarEstado();
-      document.getElementById("adminStatus").textContent = "Configuración de respaldo guardada.";
-    }
-
-    async function respaldarYLimpiarFinalizados() {
-      const finalizados = state.tickets.filter((t) =>
-        ["finalizado", "cerrado"].includes((t.status || "").toLowerCase())
-      );
-
-      if (!finalizados.length) {
-        const msg = "No hay tickets en estado Finalizado o Cerrado para respaldar y limpiar.";
-        document.getElementById("syncLog").textContent = msg;
-        const adminEl = document.getElementById("adminStatus");
-        if (adminEl) adminEl.textContent = msg;
+    // --- 5. AUTENTICACIÓN ---
+    onAuthStateChanged(auth, async (user) => {
+      document.getElementById('loading-screen').classList.add('hidden');
+      if (!user) {
+        cleanupListeners();
+        state.authUser = null;
+        state.profile = null;
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('auth-screen').classList.remove('hidden');
         return;
       }
 
-      if (!state.appsScriptUrl) {
-        const msg = "Configura primero la URL de Google Apps Script en la Consola Admin antes de limpiar tickets finalizados.";
-        document.getElementById("syncLog").textContent = msg;
-        const adminEl = document.getElementById("adminStatus");
-        if (adminEl) adminEl.textContent = msg;
-        return;
-      }
-
+      state.authUser = user;
       try {
-        await fetch(state.appsScriptUrl, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "backup_finished_tickets",
-            sheetTab: state.sheetTabName || "Backup_Tickets",
-            tickets: finalizados
-          })
-        });
-
-        // Se conservan solo los tickets que no están finalizados/cerrados
-        state.tickets = state.tickets.filter((t) =>
-          !["finalizado", "cerrado"].includes((t.status || "").toLowerCase())
-        );
-        guardarEstado();
-        renderTickets();
-        cerrarDrawer();
-
-        const okMsg = `Respaldo enviado a Google Sheets (${finalizados.length} ticket(s) finalizados) y limpiados de la cola activa.`;
-        document.getElementById("syncLog").textContent = okMsg;
-        const adminEl = document.getElementById("adminStatus");
-        if (adminEl) adminEl.textContent = okMsg;
-      } catch (err) {
-        const errMsg = "No se pudo enviar el respaldo a Google Sheets. No se borró ningún ticket.";
-        document.getElementById("syncLog").textContent = errMsg;
-        const adminEl = document.getElementById("adminStatus");
-        if (adminEl) adminEl.textContent = errMsg;
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if (snap.exists()) {
+          state.profile = { id: user.uid, ...snap.data() };
+        } else {
+          // Perfil por defecto si el usuario existía solo en Auth
+          state.profile = { id: user.uid, name: user.email.split('@')[0], email: user.email, role: 'superadmin', active: true };
+          await setDoc(doc(db, 'users', user.uid), state.profile);
+        }
+      } catch (e) {
+        console.error(e);
+        state.profile = { id: user.uid, name: user.email.split('@')[0], email: user.email, role: 'superadmin', active: true };
       }
+
+      const defaultTabs = getDefaultTabForRole(state.profile.role);
+      state.currentTab = defaultTabs;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      startRealtimeListeners();
+    });
+
+    function cleanupListeners() {
+      state.unsubs.forEach(fn => { try { fn(); } catch (_) {} });
+      state.unsubs = [];
     }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    function startRealtimeListeners() {
+      cleanupListeners();
+
+      state.unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
+        state.users = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const me = state.users.find(u => u.id === state.authUser?.uid);
+        if (me) state.profile = me;
+        renderAll();
+      }, err => console.error('users snapshot error:', err)));
+
+      state.unsubs.push(onSnapshot(collection(db, 'companies'), (snap) => {
+        state.companies = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        renderAll();
+      }, err => console.error('companies snapshot error:', err)));
+
+      state.unsubs.push(onSnapshot(collection(db, 'tickets'), (snap) => {
+        state.tickets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAll();
+        if (state.selectedTicketId) renderDetailPanel(state.selectedTicketId);
+      }, err => console.error('tickets snapshot error:', err)));
+
+      state.unsubs.push(onSnapshot(doc(db, 'settings', 'schedule'), (snap) => {
+        if (snap.exists()) {
+          state.schedule = { ...state.schedule, ...snap.data() };
+          renderAll();
+        }
+      }, err => console.error('schedule snapshot error:', err)));
     }
 
-    aplicarTema();
-    renderTickets();
-    renderSchedules();
+    // --- 6. NAVEGACIÓN Y AISLAMIENTO ESTRICTO DE ROLES ---
+    function getDefaultTabForRole(role) {
+      if (role === 'superadmin') return 'todos';
+      if (role === 'supervisor_edicion') return 'todo_edicion';
+      if (role === 'marketing') return 'cola_marketing';
+      if (role === 'webmaster') return 'cola_webmaster';
+      return 'mis_trabajos';
+    }
+
+    function getNavGroups(role) {
+      const revMkt = state.tickets.filter(t => t.status === 'rev_marketing').length;
+      const paraPub = state.tickets.filter(t => t.status === 'para_publicar').length;
+      const revSup = state.tickets.filter(t => t.status === 'rev_supervisor' && t.dept === 'Edición').length;
+
+      if (role === 'superadmin') {
+        return [
+          {
+            title: 'Operación',
+            items: [
+              { id: 'todos', label: 'Todos', icon: 'layers' },
+              { id: 'pendiente_revisar', label: 'Pendiente por Revisar', icon: 'check-circle-2', badge: revMkt },
+              { id: 'para_publicar', label: 'Para Publicar', icon: 'send', badge: paraPub },
+              { id: 'historial', label: 'Historial', icon: 'archive' }
+            ]
+          },
+          {
+            title: 'Departamentos',
+            items: [
+              { id: 'dept_edicion', label: 'Edición', icon: 'video' },
+              { id: 'dept_diseno', label: 'Diseño', icon: 'palette' },
+              { id: 'dept_marketing', label: 'Marketing', icon: 'megaphone' },
+              { id: 'dept_webmaster', label: 'Webmaster', icon: 'globe' }
+            ]
+          },
+          {
+            title: 'Administración',
+            items: [
+              { id: 'admin', label: 'Consola Admin', icon: 'sliders' }
+            ]
+          }
+        ];
+      }
+
+      if (role === 'supervisor_edicion') {
+        return [
+          {
+            title: 'Edición',
+            items: [
+              { id: 'todo_edicion', label: 'Todo Edición', icon: 'video' },
+              { id: 'mis_trabajos', label: 'Mis Trabajos', icon: 'briefcase' },
+              { id: 'revisar_equipo', label: 'Pendiente por Revisar', icon: 'check-circle-2', badge: revSup },
+              { id: 'historial', label: 'Historial', icon: 'archive' }
+            ]
+          },
+          {
+            title: 'Rendimiento',
+            items: [
+              { id: 'mi_roi', label: 'Mi ROI', icon: 'bar-chart-3' },
+              { id: 'roi_equipo', label: 'ROI del Equipo', icon: 'users' }
+            ]
+          }
+        ];
+      }
+
+      if (role === 'editor' || role === 'disenador') {
+        return [
+          {
+            title: 'Mi Trabajo',
+            items: [
+              { id: 'mis_trabajos', label: 'Mis Trabajos', icon: 'briefcase' },
+              { id: 'pendiente_aprobacion', label: 'Pendiente por Aprobación', icon: 'clock' },
+              { id: 'finalizados', label: 'Finalizados', icon: 'check-check' }
+            ]
+          },
+          {
+            title: 'Rendimiento',
+            items: [
+              { id: 'mi_roi', label: 'Mi ROI', icon: 'bar-chart-3' }
+            ]
+          }
+        ];
+      }
+
+      if (role === 'marketing') {
+        return [
+          {
+            title: 'Marketing',
+            items: [
+              { id: 'cola_marketing', label: 'Cola Marketing', icon: 'megaphone' },
+              { id: 'pendiente_revisar', label: 'Pendiente por Revisar', icon: 'check-circle-2', badge: revMkt },
+              { id: 'para_publicar', label: 'Para Publicar', icon: 'send', badge: paraPub },
+              { id: 'historial', label: 'Historial', icon: 'archive' }
+            ]
+          }
+        ];
+      }
+
+      // webmaster (SIN ROI)
+      return [
+        {
+          title: 'Webmaster',
+          items: [
+            { id: 'cola_webmaster', label: 'Cola Webmaster', icon: 'globe' },
+            { id: 'historial', label: 'Historial', icon: 'archive' }
+          ]
+        }
+      ];
+    }
+
+    // --- 7. CÁLCULO DE ROI Y REPORTES PDF ---
+    function calculateUserROI(user) {
+      const doneStatuses = ['para_publicar', 'finalizado', 'publicado'];
+      const dept = user.role === 'disenador' ? 'Diseño' : 'Edición';
+      let totalDone = 0;
+      let totalGoal = 0;
+      const breakdown = [];
+      let completedTickets = [];
+
+      state.companies.forEach(c => {
+        const isAssigned = (dept === 'Edición' && c.editorId === user.id) || (dept === 'Diseño' && c.designerId === user.id);
+        const items = state.tickets.filter(t =>
+          t.companyId === c.id &&
+          t.dept === dept &&
+          t.assigneeId === user.id &&
+          doneStatuses.includes(t.status)
+        );
+        if (isAssigned || items.length > 0) {
+          const goal = dept === 'Edición' ? Number(c.creditsEdicion || 0) : Number(c.creditsDiseno || 0);
+          totalDone += items.length;
+          if (isAssigned) totalGoal += goal;
+          breakdown.push({ company: c.name, done: items.length, goal: isAssigned ? goal : items.length });
+          completedTickets = completedTickets.concat(items);
+        }
+      });
+
+      const pct = totalGoal > 0 ? Math.min(100, Math.round((totalDone / totalGoal) * 100)) : 0;
+      return { totalDone, totalGoal, pct, breakdown, completedTickets, dept };
+    }
+
+    function buildPDFForUser(doc, user, isFirstPage = true) {
+      if (!isFirstPage) doc.addPage();
+      const roi = calculateUserROI(user);
+
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 595.28, 72, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('BrandFlow FCFS — Informe Mensual de ROI', 40, 34);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.text(`Generado: ${nowShort()}  ·  Departamento: ${roi.dept}`, 40, 52);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text(user.name || user.email, 40, 102);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Correo: ${user.email}   |   Rol: ${ROLE_LABELS[user.role] || user.role}`, 40, 118);
+
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(40, 132, 515, 56, 8, 8, 'FD');
+      doc.setTextColor(79, 70, 229);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(26);
+      doc.text(`${roi.pct}%`, 56, 170);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(11);
+      doc.text(`Cumplimiento: ${roi.totalDone} de ${roi.totalGoal} créditos aprobados`, 142, 156);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(roi.breakdown.map(b => `${b.company}: ${b.done}/${b.goal}`).join('  ·  ') || 'Sin empresas asignadas', 142, 174);
+
+      const rows = roi.completedTickets.map(t => [
+        t.code || t.id.slice(0, 6),
+        (t.companyName || '') + (t.isDirectiva ? ' (Directiva)' : ''),
+        t.title || '',
+        formatDate(t.createdAt),
+        t.driveLink ? 'Abrir en Drive' : 'Sin enlace'
+      ]);
+
+      doc.autoTable({
+        startY: 206,
+        head: [['ID', 'Empresa', 'Título del Entregable', 'Fecha', 'Google Drive']],
+        body: rows.length ? rows : [['—', '—', 'Sin entregables finalizados', '—', '—']],
+        theme: 'grid',
+        headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 9 },
+        bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+        columnStyles: {
+          0: { cellWidth: 52 },
+          1: { cellWidth: 95 },
+          2: { cellWidth: 200 },
+          3: { cellWidth: 83 },
+          4: { cellWidth: 85, textColor: [37, 99, 235] }
+        },
+        didDrawCell: (data) => {
+          if (data.section === 'body' && data.column.index === 4 && roi.completedTickets[data.row.index]) {
+            const url = roi.completedTickets[data.row.index].driveLink;
+            if (url) {
+              doc.setFillColor(255, 255, 255);
+              doc.rect(data.cell.x + 1, data.cell.y + 1, data.cell.width - 2, data.cell.height - 2, 'F');
+              doc.setTextColor(37, 99, 235);
+              doc.setFontSize(8.5);
+              doc.textWithLink('Abrir en Drive', data.cell.x + 6, data.cell.y + data.cell.height / 2 + 3, { url });
+            }
+          }
+        }
+      });
+    }
+
+    // --- 8. RENDERIZADO DE INTERFAZ ---
+    function renderAll() {
+      if (!state.profile) return;
+      renderSidebar();
+      renderTopbar();
+
+      const tab = state.currentTab;
+      const isROI = tab === 'mi_roi';
+      const isTeamROI = tab === 'roi_equipo';
+      const isAdmin = tab === 'admin';
+      const isTickets = !isROI && !isTeamROI && !isAdmin;
+
+      document.getElementById('view-tickets').classList.toggle('hidden', !isTickets);
+      document.getElementById('view-roi').classList.toggle('hidden', !isROI);
+      document.getElementById('view-team-roi').classList.toggle('hidden', !isTeamROI);
+      document.getElementById('view-admin').classList.toggle('hidden', !isAdmin);
+
+      if (isTickets) renderTicketsView();
+      if (isROI) renderROIView();
+      if (isTeamROI) renderTeamROIView();
+      if (isAdmin) renderAdminConsole();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSidebar() {
+      const p = state.profile;
+      document.getElementById('sidebar-role-label').textContent = ROLE_LABELS[p.role] || p.role;
+      document.getElementById('sidebar-avatar').textContent = getInitials(p.name);
+      document.getElementById('sidebar-user-name').textContent = p.name;
+      document.getElementById('sidebar-user-email').textContent = p.email;
+
+      const groups = getNavGroups(p.role);
+      document.getElementById('sidebar-nav').innerHTML = groups.map(g => `
+        <div class="space-y-1">
+          <p class="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">${g.title}</p>
+          ${g.items.map(item => {
+            const active = state.currentTab === item.id;
+            return `
+              <button onclick="app.selectTab('${item.id}')" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                active ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }">
+                <span class="flex items-center gap-2.5 truncate">
+                  <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}"></i>
+                  <span class="truncate">${item.label}</span>
+                </span>
+                ${item.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}">${item.badge}</span>` : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `).join('');
+    }
+
+    function renderTopbar() {
+      const titles = {
+        todos: 'Todos los Tickets',
+        pendiente_revisar: 'Pendiente por Revisar',
+        para_publicar: 'Para Publicar',
+        historial: 'Historial de Finalizados',
+        dept_edicion: 'Departamento: Edición',
+        dept_diseno: 'Departamento: Diseño',
+        dept_marketing: 'Departamento: Marketing',
+        dept_webmaster: 'Departamento: Webmaster',
+        todo_edicion: 'Todo Edición',
+        mis_trabajos: 'Mis Trabajos',
+        revisar_equipo: 'Pendiente por Revisar (Equipo)',
+        pendiente_aprobacion: 'Pendiente por Aprobación',
+        finalizados: 'Finalizados',
+        cola_marketing: 'Cola Marketing',
+        cola_webmaster: 'Cola Webmaster',
+        mi_roi: 'Mi ROI Mensual',
+        roi_equipo: 'ROI del Equipo de Edición',
+        admin: 'Consola Admin'
+      };
+      document.getElementById('topbar-title').textContent = titles[state.currentTab] || 'BrandFlow FCFS';
+
+      const day = getTodayDayName();
+      const focusName = getTodayFocusCompanyName();
+      const text = focusName ? `Enfoque (${day}): ${focusName}` : `Enfoque (${day}): Sin definir`;
+      document.getElementById('daily-focus-text').textContent = text;
+      document.getElementById('daily-focus-text-mobile').textContent = text;
+    }
+
+    function getStatusBadge(status) {
+      const map = {
+        en_cola: ['En Cola', 'bg-slate-100 text-slate-700'],
+        en_proceso: ['En Proceso', 'bg-blue-50 text-blue-700 border border-blue-200/70'],
+        rev_supervisor: ['Rev. Supervisor', 'bg-violet-50 text-violet-700 border border-violet-200/70'],
+        rev_marketing: ['Rev. Marketing', 'bg-amber-50 text-amber-700 border border-amber-200/70'],
+        para_publicar: ['Para Publicar', 'bg-indigo-50 text-indigo-700 border border-indigo-200/70'],
+        finalizado: ['Finalizado', 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'],
+        publicado: ['Publicado', 'bg-slate-900 text-white']
+      };
+      const [label, cls] = map[status] || [status, 'bg-slate-100 text-slate-600'];
+      return `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${cls}">${label}</span>`;
+    }
+
+    function getActionButtonHTML(t) {
+      const role = state.profile.role;
+      const isMine = t.assigneeId === state.profile.id || role === 'superadmin';
+
+      if (t.status === 'en_cola') {
+        return isMine
+          ? `<button onclick="event.stopPropagation(); app.advanceStatus('${t.id}', 'en_proceso')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">Iniciar</button>`
+          : `<span class="text-[11px] text-slate-400">En cola</span>`;
+      }
+      if (t.status === 'en_proceso') {
+        return isMine
+          ? `<button onclick="event.stopPropagation(); app.openReviewModal('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Enviar a Revisión</button>`
+          : `<span class="text-[11px] text-indigo-600 font-medium">En proceso</span>`;
+      }
+      if (t.status === 'rev_supervisor') {
+        if (role === 'supervisor_edicion' || role === 'superadmin') {
+          return `<button onclick="event.stopPropagation(); app.advanceStatus('${t.id}', 'rev_marketing')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-violet-600 hover:bg-violet-700 text-white cursor-pointer">Enviar a Marketing</button>`;
+        }
+        return `<span class="text-[11px] text-violet-700 bg-violet-50 px-2.5 py-1 rounded-lg font-medium">Rev. Supervisor</span>`;
+      }
+      if (t.status === 'rev_marketing') {
+        if (role === 'superadmin' || role === 'marketing') {
+          return `<button onclick="event.stopPropagation(); app.approveMarketing('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Aprobar y Finalizar</button>`;
+        }
+        return `<span class="text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg font-medium">Rev. Marketing</span>`;
+      }
+      if (t.status === 'para_publicar') {
+        if (role === 'superadmin' || role === 'marketing') {
+          return `<button onclick="event.stopPropagation(); app.advanceStatus('${t.id}', 'publicado')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Marcar Publicado</button>`;
+        }
+        return `<span class="text-[11px] text-indigo-600 font-medium">Para publicar</span>`;
+      }
+      return `<span class="text-[11px] font-medium text-emerald-600">✓ Historial</span>`;
+    }
+
+    function renderTicketsView() {
+      const p = state.profile;
+      const tab = state.currentTab;
+      let list = [...state.tickets];
+
+      switch (tab) {
+        case 'todos': break;
+        case 'pendiente_revisar': list = list.filter(t => t.status === 'rev_marketing'); break;
+        case 'para_publicar': list = list.filter(t => t.status === 'para_publicar'); break;
+        case 'historial': list = list.filter(t => ['finalizado', 'publicado'].includes(t.status)); break;
+        case 'dept_edicion':
+        case 'todo_edicion': list = list.filter(t => t.dept === 'Edición'); break;
+        case 'dept_diseno': list = list.filter(t => t.dept === 'Diseño'); break;
+        case 'dept_marketing':
+        case 'cola_marketing': list = list.filter(t => t.dept === 'Marketing' && !['finalizado', 'publicado'].includes(t.status)); break;
+        case 'dept_webmaster':
+        case 'cola_webmaster': list = list.filter(t => t.dept === 'Webmaster' && !['finalizado', 'publicado'].includes(t.status)); break;
+        case 'mis_trabajos': list = list.filter(t => t.assigneeId === p.id && ['en_cola', 'en_proceso'].includes(t.status)); break;
+        case 'revisar_equipo': list = list.filter(t => t.dept === 'Edición' && t.status === 'rev_supervisor'); break;
+        case 'pendiente_aprobacion': list = list.filter(t => t.assigneeId === p.id && ['rev_supervisor', 'rev_marketing'].includes(t.status)); break;
+        case 'finalizados': list = list.filter(t => t.assigneeId === p.id && ['para_publicar', 'finalizado', 'publicado'].includes(t.status)); break;
+      }
+
+      const totalBeforeFilters = list.length;
+      const showFilters = ['todos', 'historial', 'todo_edicion'].includes(tab);
+      document.getElementById('filter-bar').classList.toggle('hidden', !showFilters);
+
+      if (showFilters) {
+        const f = state.filters;
+        const compSel = document.getElementById('f-company');
+        compSel.innerHTML = `<option value="Todos">Todas las Empresas</option>` +
+          state.companies.map(c => `<option value="${c.id}" ${f.company === c.id ? 'selected' : ''}>${c.name}</option>`).join('');
+        const colSel = document.getElementById('f-collab');
+        colSel.innerHTML = `<option value="Todos">Todos los colaboradores</option>` +
+          state.users.map(u => `<option value="${u.id}" ${f.collab === u.id ? 'selected' : ''}>${u.name}</option>`).join('');
+
+        if (f.search.trim()) {
+          const q = f.search.toLowerCase();
+          list = list.filter(t =>
+            (t.code || '').toLowerCase().includes(q) ||
+            (t.title || '').toLowerCase().includes(q) ||
+            (t.companyName || '').toLowerCase().includes(q) ||
+            (t.assigneeName || '').toLowerCase().includes(q)
+          );
+        }
+        if (f.status !== 'Todos') list = list.filter(t => t.status === f.status);
+        if (f.company !== 'Todos') list = list.filter(t => t.companyId === f.company);
+        if (f.collab !== 'Todos') list = list.filter(t => t.assigneeId === f.collab);
+        if (f.from) list = list.filter(t => (t.createdAt || '').slice(0, 10) >= f.from);
+        if (f.to) list = list.filter(t => (t.createdAt || '').slice(0, 10) <= f.to);
+
+        const hasActive = f.search || f.status !== 'Todos' || f.company !== 'Todos' || f.collab !== 'Todos' || f.from || f.to;
+        document.getElementById('filter-clear-row').classList.toggle('hidden', !hasActive);
+      }
+
+      // Orden FCFS (más antiguo primero)
+      list.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+
+      document.getElementById('tickets-counter').textContent = showFilters
+        ? `Mostrando ${list.length} de ${totalBeforeFilters} solicitudes`
+        : `${list.length} ${list.length === 1 ? 'solicitud' : 'solicitudes'}`;
+
+      const showDirectivaBanner = !['historial', 'finalizados', 'para_publicar'].includes(tab);
+      const directivaItems = showDirectivaBanner ? list.filter(t => t.isDirectiva && !['finalizado', 'publicado'].includes(t.status)) : [];
+      const regularItems = showDirectivaBanner ? list.filter(t => !(t.isDirectiva && !['finalizado', 'publicado'].includes(t.status))) : list;
+
+      const dirBlock = document.getElementById('directiva-block');
+      if (directivaItems.length > 0) {
+        dirBlock.classList.remove('hidden');
+        document.getElementById('directiva-list').innerHTML = directivaItems.map(renderTicketCard).join('');
+      } else {
+        dirBlock.classList.add('hidden');
+      }
+
+      document.getElementById('tickets-list').innerHTML = regularItems.length > 0
+        ? regularItems.map(renderTicketCard).join('')
+        : `<div class="bg-white border border-dashed border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-400">No hay solicitudes en esta vista.</div>`;
+    }
+
+    function renderTicketCard(t) {
+      const focusName = getTodayFocusCompanyName();
+      const isFocus = focusName && t.companyName === focusName && !['finalizado', 'publicado'].includes(t.status);
+      const isSuper = state.profile.role === 'superadmin';
+
+      return `
+        <div onclick="app.openDetailPanel('${t.id}')" class="bg-white border ${t.isDirectiva ? 'border-amber-300' : isFocus ? 'border-indigo-200' : 'border-slate-200'} rounded-2xl p-4 hover:border-indigo-300 hover:shadow-xs transition-all cursor-pointer">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1.5 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-mono text-slate-400">${t.code || t.id.slice(0, 6)}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-800">${t.companyName || 'Sin empresa'}</span>
+                ${isFocus ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70">★ Enfoque de Hoy</span>` : ''}
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-50 border border-slate-200 text-slate-600">${t.dept}</span>
+                ${t.isDirectiva ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">DIRECTIVA</span>` : ''}
+                ${getStatusBadge(t.status)}
+              </div>
+              <h3 class="text-sm font-semibold text-slate-900">${t.title}</h3>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                <span>${formatDate(t.createdAt)}</span>
+                <span>Responsable: <strong class="text-slate-700">${t.assigneeName || 'Sin asignar'}</strong></span>
+                ${t.driveLink ? `<a href="${t.driveLink}" target="_blank" onclick="event.stopPropagation()" class="text-blue-600 hover:underline font-medium">🔗 Drive ↗</a>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+              ${isSuper ? `<button onclick="event.stopPropagation(); app.openAdminEditModal('${t.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer">Editar</button>` : ''}
+              ${getActionButtonHTML(t)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDetailPanel(ticketId) {
+      const t = state.tickets.find(x => x.id === ticketId);
+      if (!t) return;
+      const comp = getCompany(t.companyId);
+
+      document.getElementById('dp-code').textContent = t.code || t.id.slice(0, 6);
+      document.getElementById('dp-company').textContent = t.companyName || '';
+
+      document.getElementById('dp-body').innerHTML = `
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${getStatusBadge(t.status)}
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">${t.dept}</span>
+            ${t.isDirectiva ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-700">DIRECTIVA</span>` : ''}
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600">${t.isPublishable ? 'Publicable' : 'Interno'}</span>
+          </div>
+          <h2 class="text-base font-bold text-slate-900 leading-snug">${t.title}</h2>
+          <p class="text-xs text-slate-500">Asignado a <strong class="text-slate-800">${t.assigneeName || 'Sin asignar'}</strong> · Creado ${formatDate(t.createdAt)}</p>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Guion / Indicaciones</p>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+            ${t.script || 'Sin guion registrado.'}
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Enlaces</p>
+          <div class="flex flex-wrap gap-2">
+            ${t.driveLink ? `<a href="${t.driveLink}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-xl hover:bg-blue-100">🔗 Entregable en Drive ↗</a>` : `<span class="text-xs text-slate-400 italic">Sin link de Drive aún</span>`}
+            ${comp && comp.docUrl ? `<a href="${comp.docUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl hover:bg-slate-200">📄 Abrir Google Doc ↗</a>` : ''}
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Historial de Bitácora</p>
+          <div class="space-y-2 pl-3 border-l-2 border-slate-200">
+            ${(t.history || []).map(h => `
+              <div class="text-xs">
+                <span class="font-mono text-[10px] text-slate-400">${h.time}</span>
+                <p class="text-slate-700">${h.text}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('dp-footer').innerHTML = `
+        ${state.profile.role === 'superadmin' ? `<button onclick="app.openAdminEditModal('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">Editar (Admin)</button>` : '<div></div>'}
+        ${getActionButtonHTML(t)}
+      `;
+    }
+
+    function renderROIView() {
+      const p = state.profile;
+      const roi = calculateUserROI(p);
+
+      document.getElementById('roi-hero-card').innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-extrabold shrink-0">${getInitials(p.name)}</div>
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Meta Mensual · ${roi.dept}</span>
+              <h2 class="text-xl font-bold text-slate-900">${p.name}</h2>
+              <p class="text-xs text-slate-500">${p.email}</p>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-5 lg:text-right">
+            <div>
+              <div class="text-5xl font-extrabold tracking-tight text-indigo-600 leading-none">${roi.pct}%</div>
+              <p class="text-xs text-slate-500 mt-1"><strong class="text-slate-900">${roi.totalDone}</strong> de <strong class="text-slate-900">${roi.totalGoal}</strong> créditos aprobados</p>
+            </div>
+            <button onclick="app.downloadPersonalROIPDF('${p.id}')" class="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-xl cursor-pointer">
+              <i data-lucide="file-down" class="w-4 h-4"></i> Descargar Informe PDF
+            </button>
+          </div>
+        </div>
+        <div class="mt-6 w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:${roi.pct}%"></div>
+        </div>
+      `;
+
+      document.getElementById('roi-companies-grid').innerHTML = roi.breakdown.length
+        ? roi.breakdown.map(b => {
+            const pct = b.goal > 0 ? Math.min(100, Math.round((b.done / b.goal) * 100)) : 0;
+            return `
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-slate-900">${b.company}</span>
+                  <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">${pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:${pct}%"></div>
+                </div>
+                <p class="text-xs text-slate-500"><strong class="text-slate-800">${b.done}</strong> de ${b.goal} créditos</p>
+              </div>
+            `;
+          }).join('')
+        : `<p class="text-xs text-slate-400">Aún no tienes empresas asignadas.</p>`;
+
+      document.getElementById('roi-files-tbody').innerHTML = roi.completedTickets.length
+        ? roi.completedTickets.map(t => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-4 font-mono text-xs text-slate-400">${t.code || t.id.slice(0, 6)}</td>
+              <td class="py-2.5 px-4 font-medium text-slate-900">${t.companyName || ''}</td>
+              <td class="py-2.5 px-4 text-slate-700">${t.title}</td>
+              <td class="py-2.5 px-4 text-xs text-slate-500">${formatDate(t.createdAt)}</td>
+              <td class="py-2.5 px-4">${t.driveLink ? `<a href="${t.driveLink}" target="_blank" class="text-blue-600 hover:underline text-xs font-medium">Abrir Drive ↗</a>` : '—'}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Sin entregables finalizados aún.</td></tr>`;
+    }
+
+    function renderTeamROIView() {
+      const team = state.users.filter(u => ['supervisor_edicion', 'editor'].includes(u.role));
+      document.getElementById('team-roi-cards').innerHTML = team.map(member => {
+        const roi = calculateUserROI(member);
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold">${getInitials(member.name)}</div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">${member.name}</h3>
+                  <p class="text-xs text-slate-500">${ROLE_LABELS[member.role] || member.role}</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="text-2xl font-extrabold text-indigo-600">${roi.pct}%</span>
+                <p class="text-[11px] text-slate-500">${roi.totalDone}/${roi.totalGoal} créditos</p>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-indigo-600 rounded-full" style="width:${roi.pct}%"></div>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="app.downloadPersonalROIPDF('${member.id}')" class="text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl cursor-pointer">Descargar PDF individual</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAdminConsole() {
+      const finCount = state.tickets.filter(t => ['finalizado', 'publicado'].includes(t.status)).length;
+      document.getElementById('admin-sync-info').textContent = `${finCount} tickets en Historial listos para sincronizar con tu Google Sheet.`;
+
+      // Horario Diario
+      document.getElementById('admin-schedule-grid').innerHTML = DAYS.map(day => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <span class="text-xs font-bold text-slate-700">${day}</span>
+          <select onchange="app.updateSchedule('${day}', this.value)" class="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 max-w-[160px]">
+            <option value="">Sin enfoque</option>
+            ${state.companies.map(c => `<option value="${c.id}" ${state.schedule[day] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+
+      // Empresas (SIN columna Webmaster)
+      const editors = state.users.filter(u => ['editor', 'supervisor_edicion'].includes(u.role));
+      const designers = state.users.filter(u => u.role === 'disenador');
+
+      document.getElementById('admin-companies-tbody').innerHTML = state.companies.length
+        ? state.companies.map(c => `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-3 px-4">
+                <div class="font-semibold text-slate-900">${c.name}</div>
+                <a href="${c.docUrl}" target="_blank" class="text-[11px] text-blue-600 hover:underline">Abrir Google Doc ↗</a>
+              </td>
+              <td class="py-3 px-4"><input type="number" min="0" value="${c.creditsEdicion ?? 0}" onchange="app.updateCompanyField('${c.id}','creditsEdicion',Number(this.value))" class="w-16 text-xs border border-slate-200 rounded-lg px-2 py-1 text-center font-medium" /></td>
+              <td class="py-3 px-4"><input type="number" min="0" value="${c.creditsDiseno ?? 10}" onchange="app.updateCompanyField('${c.id}','creditsDiseno',Number(this.value))" class="w-16 text-xs border border-slate-200 rounded-lg px-2 py-1 text-center font-medium" /></td>
+              <td class="py-3 px-4">
+                <select onchange="app.updateCompanyField('${c.id}','editorId',this.value)" class="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white">
+                  <option value="">Sin asignar</option>
+                  ${editors.map(u => `<option value="${u.id}" ${c.editorId === u.id ? 'selected' : ''}>${u.name}</option>`).join('')}
+                </select>
+              </td>
+              <td class="py-3 px-4">
+                <select onchange="app.updateCompanyField('${c.id}','designerId',this.value)" class="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white">
+                  <option value="">Sin asignar</option>
+                  ${designers.map(u => `<option value="${u.id}" ${c.designerId === u.id ? 'selected' : ''}>${u.name}</option>`).join('')}
+                </select>
+              </td>
+              <td class="py-3 px-4 text-right">
+                <button onclick="app.deleteCompany('${c.id}')" title="Eliminar" class="text-slate-400 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">Agrega tu primera empresa con el botón "+ Empresa".</td></tr>`;
+
+      // Equipo
+      document.getElementById('admin-users-list').innerHTML = state.users.map(u => `
+        <div class="px-5 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">${getInitials(u.name)}</div>
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-slate-900 truncate">${u.name}</p>
+              <p class="text-xs text-slate-500 truncate">${u.email}</p>
+            </div>
+          </div>
+          <select onchange="app.updateUserRole('${u.id}', this.value)" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white font-medium text-slate-700">
+            ${Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+    }
+
+    // --- 9. API EXPUESTA PARA EVENTOS HTML ---
+    window.app = {
+      toggleSuperadminSetup() {
+        state.isSetupMode = !state.isSetupMode;
+        document.getElementById('auth-name-wrap').classList.toggle('hidden', !state.isSetupMode);
+        document.getElementById('auth-name').required = state.isSetupMode;
+        document.getElementById('auth-subtitle').textContent = state.isSetupMode
+          ? 'Configuración inicial: Crea tu cuenta de Gerente / Superadmin'
+          : 'Inicia sesión con tu cuenta corporativa';
+        document.getElementById('auth-submit-btn').textContent = state.isSetupMode
+          ? 'Crear cuenta Superadmin'
+          : 'Iniciar Sesión';
+        document.getElementById('auth-toggle-btn').textContent = state.isSetupMode
+          ? 'Ya tengo cuenta: Iniciar Sesión'
+          : 'Primera vez: Crear cuenta Superadmin';
+        document.getElementById('auth-error').classList.add('hidden');
+      },
+
+      async handleAuthSubmit(e) {
+        e.preventDefault();
+        const errBox = document.getElementById('auth-error');
+        errBox.classList.add('hidden');
+        const email = document.getElementById('auth-email').value.trim();
+        const pass = document.getElementById('auth-password').value;
+        const name = document.getElementById('auth-name').value.trim();
+
+        try {
+          if (state.isSetupMode) {
+            const cred = await createUserWithEmailAndPassword(auth, email, pass);
+            await setDoc(doc(db, 'users', cred.user.uid), {
+              name: name || 'Superadmin',
+              email,
+              role: 'superadmin',
+              active: true,
+              createdAt: new Date().toISOString()
+            });
+            showToast('Cuenta Superadmin creada correctamente', 'success');
+          } else {
+            await signInWithEmailAndPassword(auth, email, pass);
+          }
+        } catch (err) {
+          errBox.textContent = 'Error de acceso: verifica tu correo y contraseña (' + err.code + ')';
+          errBox.classList.remove('hidden');
+        }
+      },
+
+      async logout() {
+        await signOut(auth);
+      },
+
+      toggleSidebar(forceState) {
+        const sb = document.getElementById('sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        const isDesktop = window.innerWidth >= 1024;
+        if (isDesktop) {
+          state.sidebarCollapsedDesktop = typeof forceState === 'boolean' ? !forceState : !state.sidebarCollapsedDesktop;
+          sb.classList.toggle('lg:w-0', state.sidebarCollapsedDesktop);
+          sb.classList.toggle('lg:border-r-0', state.sidebarCollapsedDesktop);
+        } else {
+          const open = typeof forceState === 'boolean' ? forceState : sb.classList.contains('-translate-x-full');
+          sb.classList.toggle('-translate-x-full', !open);
+          bd.classList.toggle('hidden', !open);
+        }
+      },
+
+      selectTab(tabId) {
+        state.currentTab = tabId;
+        if (window.innerWidth < 1024) this.toggleSidebar(false);
+        renderAll();
+      },
+
+      setFilter(key, val) {
+        state.filters[key] = val;
+        renderTicketsView();
+      },
+
+      clearFilters() {
+        state.filters = { search: '', status: 'Todos', company: 'Todos', collab: 'Todos', from: '', to: '' };
+        ['f-search', 'f-from', 'f-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        ['f-status', 'f-company', 'f-collab'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'Todos'; });
+        renderTicketsView();
+      },
+
+      openModal(id) { document.getElementById(id).classList.remove('hidden'); },
+      closeModal(id) { document.getElementById(id).classList.add('hidden'); },
+
+      openScheduleModal() {
+        const today = getTodayDayName();
+        document.getElementById('modal-schedule-list').innerHTML = DAYS.map(day => {
+          const val = state.schedule[day];
+          const comp = state.companies.find(c => c.id === val || c.name === val);
+          const isToday = day === today;
+          return `
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${isToday ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50 border-slate-200/70'}">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold ${isToday ? 'text-indigo-700' : 'text-slate-700'}">${day}</span>
+                ${isToday ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">HOY</span>` : ''}
+              </div>
+              <span class="text-xs font-semibold text-slate-900">${comp ? comp.name : 'Sin enfoque'}</span>
+            </div>
+          `;
+        }).join('');
+        this.openModal('modal-schedule');
+      },
+
+      openDetailPanel(ticketId) {
+        state.selectedTicketId = ticketId;
+        renderDetailPanel(ticketId);
+        document.getElementById('detail-backdrop').classList.remove('hidden');
+        document.getElementById('detail-panel').classList.remove('translate-x-full');
+        if (window.lucide) lucide.createIcons();
+      },
+
+      closeDetailPanel() {
+        state.selectedTicketId = null;
+        document.getElementById('detail-backdrop').classList.add('hidden');
+        document.getElementById('detail-panel').classList.add('translate-x-full');
+      },
+
+      openNewTicketModal() {
+        if (state.companies.length === 0) {
+          showToast('Primero crea al menos una empresa en Consola Admin', 'warning');
+          return;
+        }
+        document.getElementById('nt-company').innerHTML = state.companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('nt-title').value = '';
+        document.getElementById('nt-script').value = '';
+        document.getElementById('nt-directiva').checked = false;
+        document.getElementById('nt-publish').checked = true;
+        this.openModal('modal-new-ticket');
+      },
+
+      async handleCreateTicket(e) {
+        e.preventDefault();
+        const companyId = document.getElementById('nt-company').value;
+        const dept = document.getElementById('nt-dept').value;
+        const title = document.getElementById('nt-title').value.trim();
+        const script = document.getElementById('nt-script').value.trim();
+        const isDirectiva = document.getElementById('nt-directiva').checked;
+        const isPublishable = document.getElementById('nt-publish').checked;
+
+        const comp = getCompany(companyId);
+        let assigneeId = '';
+        if (dept === 'Edición') assigneeId = comp?.editorId || '';
+        else if (dept === 'Diseño') assigneeId = comp?.designerId || '';
+        else if (dept === 'Webmaster') assigneeId = (state.users.find(u => u.role === 'webmaster') || {}).id || '';
+        else if (dept === 'Marketing') assigneeId = (state.users.find(u => u.role === 'marketing' || u.role === 'superadmin') || {}).id || '';
+
+        const assignee = getUser(assigneeId);
+        const code = 'TK-' + (101 + state.tickets.length);
+        const createdAt = new Date().toISOString();
+        const ts = nowShort();
+
+        const payload = {
+          code,
+          companyId,
+          companyName: comp?.name || '',
+          dept,
+          title,
+          script,
+          isDirectiva,
+          isPublishable,
+          assigneeId,
+          assigneeName: assignee?.name || 'Sin asignar',
+          status: 'en_cola',
+          driveLink: '',
+          createdAt,
+          createdAtDisplay: formatDate(createdAt),
+          finishedAt: '',
+          history: [{ time: ts, text: `Solicitud creada por ${state.profile.name}`, user: state.profile.name }]
+        };
+
+        await addDoc(collection(db, 'tickets'), payload);
+        this.closeModal('modal-new-ticket');
+        showToast(`${code} creada y enviada a Bitácora Docs`, 'success');
+
+        if (comp?.docUrl) {
+          callAppsScript({
+            action: 'writeDoc',
+            docUrl: comp.docUrl,
+            dept,
+            isDirectiva,
+            ticketId: code,
+            title,
+            timestamp: ts,
+            eventText: `Solicitud creada (${isDirectiva ? 'DIRECTIVA' : 'FCFS'}) → ${payload.assigneeName}`,
+            script,
+            writeScript: true
+          });
+        }
+      },
+
+      openReviewModal(ticketId) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        document.getElementById('mr-ticket-id').value = t.id;
+        document.getElementById('mr-drive').value = t.driveLink || '';
+        this.openModal('modal-review');
+      },
+
+      async handleConfirmReview(e) {
+        e.preventDefault();
+        const id = document.getElementById('mr-ticket-id').value;
+        const driveLink = document.getElementById('mr-drive').value.trim();
+        const t = state.tickets.find(x => x.id === id);
+        if (!t) return;
+
+        const assignee = getUser(t.assigneeId);
+        const nextStatus = (t.dept === 'Edición' && assignee?.role === 'editor') ? 'rev_supervisor' : 'rev_marketing';
+        const eventText = nextStatus === 'rev_supervisor' ? 'Enviado a Revisión Supervisor' : 'Enviado a Revisión Marketing';
+
+        await this.advanceStatus(id, nextStatus, driveLink, eventText);
+        this.closeModal('modal-review');
+      },
+
+      async advanceStatus(ticketId, newStatus, customDriveLink = null, customEventText = null) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        const ts = nowShort();
+        const labels = {
+          en_proceso: 'Trabajo iniciado',
+          rev_supervisor: 'Enviado a Revisión Supervisor',
+          rev_marketing: 'Enviado a Revisión Marketing',
+          publicado: 'Marcado como Publicado'
+        };
+        const eventText = customEventText || `${labels[newStatus] || newStatus} (${state.profile.name})`;
+        const driveLink = customDriveLink !== null ? customDriveLink : (t.driveLink || '');
+        const history = [...(t.history || []), { time: ts, text: eventText, user: state.profile.name }];
+
+        const updates = { status: newStatus, driveLink, history };
+        if (newStatus === 'publicado') updates.finishedAt = new Date().toISOString();
+
+        await updateDoc(doc(db, 'tickets', ticketId), updates);
+        showToast(`${t.code}: ${eventText}`, 'success');
+
+        const comp = getCompany(t.companyId);
+        if (comp?.docUrl) {
+          callAppsScript({
+            action: 'writeDoc',
+            docUrl: comp.docUrl,
+            dept: t.dept,
+            isDirectiva: t.isDirectiva,
+            ticketId: t.code,
+            title: t.title,
+            timestamp: ts,
+            eventText,
+            driveLink,
+            writeScript: false
+          });
+        }
+      },
+
+      async approveMarketing(ticketId) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        const ts = nowShort();
+        const nextStatus = t.isPublishable ? 'para_publicar' : 'finalizado';
+        const eventText = t.isPublishable
+          ? `Aprobado y Finalizado por ${state.profile.name} → Para Publicar`
+          : `Aprobado y Finalizado por ${state.profile.name} → Historial`;
+
+        const history = [...(t.history || []), { time: ts, text: eventText, user: state.profile.name }];
+        await updateDoc(doc(db, 'tickets', ticketId), {
+          status: nextStatus,
+          finishedAt: new Date().toISOString(),
+          history
+        });
+        showToast(`${t.code} aprobado y contabilizado en ROI`, 'success');
+
+        const comp = getCompany(t.companyId);
+        if (comp?.docUrl) {
+          callAppsScript({
+            action: 'writeDoc',
+            docUrl: comp.docUrl,
+            dept: t.dept,
+            isDirectiva: t.isDirectiva,
+            ticketId: t.code,
+            title: t.title,
+            timestamp: ts,
+            eventText,
+            driveLink: t.driveLink || '',
+            writeScript: false
+          });
+        }
+      },
+
+      openAdminEditModal(ticketId) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        document.getElementById('ae-id').value = t.id;
+        document.getElementById('ae-title').value = t.title || '';
+        document.getElementById('ae-company').innerHTML = state.companies.map(c => `<option value="${c.id}" ${c.id === t.companyId ? 'selected' : ''}>${c.name}</option>`).join('');
+        document.getElementById('ae-dept').value = t.dept || 'Edición';
+        document.getElementById('ae-assignee').innerHTML = `<option value="">Sin asignar</option>` +
+          state.users.map(u => `<option value="${u.id}" ${u.id === t.assigneeId ? 'selected' : ''}>${u.name}</option>`).join('');
+        document.getElementById('ae-created').value = (t.createdAt || new Date().toISOString()).slice(0, 16);
+        document.getElementById('ae-status').value = t.status || 'en_cola';
+        document.getElementById('ae-drive').value = t.driveLink || '';
+        document.getElementById('ae-script').value = t.script || '';
+        document.getElementById('ae-directiva').checked = Boolean(t.isDirectiva);
+        document.getElementById('ae-publish').checked = Boolean(t.isPublishable);
+        document.getElementById('ae-reactivate-box').classList.toggle('hidden', !['finalizado', 'publicado'].includes(t.status));
+        this.openModal('modal-admin-edit');
+      },
+
+      async handleAdminEditSave(e) {
+        e.preventDefault();
+        const id = document.getElementById('ae-id').value;
+        const t = state.tickets.find(x => x.id === id);
+        if (!t) return;
+
+        const companyId = document.getElementById('ae-company').value;
+        const assigneeId = document.getElementById('ae-assignee').value;
+        const comp = getCompany(companyId);
+        const user = getUser(assigneeId);
+        const history = [...(t.history || []), { time: nowShort(), text: `Editado por Superadmin (${state.profile.name})`, user: state.profile.name }];
+
+        await updateDoc(doc(db, 'tickets', id), {
+          title: document.getElementById('ae-title').value.trim(),
+          companyId,
+          companyName: comp?.name || '',
+          dept: document.getElementById('ae-dept').value,
+          assigneeId,
+          assigneeName: user?.name || 'Sin asignar',
+          createdAt: new Date(document.getElementById('ae-created').value).toISOString(),
+          status: document.getElementById('ae-status').value,
+          driveLink: document.getElementById('ae-drive').value.trim(),
+          script: document.getElementById('ae-script').value.trim(),
+          isDirectiva: document.getElementById('ae-directiva').checked,
+          isPublishable: document.getElementById('ae-publish').checked,
+          history
+        });
+        this.closeModal('modal-admin-edit');
+        showToast('Ticket actualizado por Superadmin', 'success');
+      },
+
+      async handleReactivateTicket() {
+        const id = document.getElementById('ae-id').value;
+        const t = state.tickets.find(x => x.id === id);
+        if (!t) return;
+        const history = [...(t.history || []), { time: nowShort(), text: `Ticket REACTIVADO por Superadmin`, user: state.profile.name }];
+        await updateDoc(doc(db, 'tickets', id), { status: 'en_proceso', history });
+        this.closeModal('modal-admin-edit');
+        showToast(`${t.code} reactivado a En Proceso`, 'warning');
+      },
+
+      async handleAddCompany(e) {
+        e.preventDefault();
+        await addDoc(collection(db, 'companies'), {
+          name: document.getElementById('nc-name').value.trim(),
+          docUrl: document.getElementById('nc-doc').value.trim(),
+          creditsEdicion: Number(document.getElementById('nc-ed').value),
+          creditsDiseno: Number(document.getElementById('nc-ds').value),
+          editorId: '',
+          designerId: ''
+        });
+        e.target.reset();
+        this.closeModal('modal-new-company');
+        showToast('Empresa creada correctamente', 'success');
+      },
+
+      async updateCompanyField(id, field, val) {
+        await updateDoc(doc(db, 'companies', id), { [field]: val });
+        showToast('Empresa actualizada', 'success');
+      },
+
+      async deleteCompany(id) {
+        await deleteDoc(doc(db, 'companies', id));
+        showToast('Empresa eliminada', 'warning');
+      },
+
+      async updateSchedule(day, companyId) {
+        await setDoc(doc(db, 'settings', 'schedule'), { [day]: companyId }, { merge: true });
+        showToast(`Enfoque de ${day} actualizado`, 'success');
+      },
+
+      async handleCreateTeamUser(e) {
+        e.preventDefault();
+        const btn = document.getElementById('nu-btn');
+        btn.disabled = true;
+        btn.textContent = 'Creando...';
+        try {
+          const name = document.getElementById('nu-name').value.trim();
+          const email = document.getElementById('nu-email').value.trim();
+          const pass = document.getElementById('nu-pass').value;
+          const role = document.getElementById('nu-role').value;
+
+          const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pass);
+          await setDoc(doc(db, 'users', cred.user.uid), {
+            name, email, role, active: true, createdAt: new Date().toISOString()
+          });
+          await signOut(secondaryAuth);
+          e.target.reset();
+          showToast(`Usuario ${name} creado con éxito`, 'success');
+        } catch (err) {
+          showToast('Error creando usuario: ' + err.code, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Crear Acceso';
+        }
+      },
+
+      async updateUserRole(uid, role) {
+        await updateDoc(doc(db, 'users', uid), { role });
+        showToast('Rol actualizado', 'success');
+      },
+
+      syncToGoogleSheets() {
+        const finalized = state.tickets
+          .filter(t => ['finalizado', 'publicado'].includes(t.status))
+          .map(t => ({
+            id: t.code || t.id,
+            companyName: t.companyName || '',
+            dept: t.dept || '',
+            isDirectiva: Boolean(t.isDirectiva),
+            title: t.title || '',
+            assigneeName: t.assigneeName || '',
+            status: t.status,
+            createdAt: t.createdAtDisplay || t.createdAt,
+            finishedAt: t.finishedAt ? formatDate(t.finishedAt) : nowShort(),
+            driveLink: t.driveLink || ''
+          }));
+
+        callAppsScript({ action: 'syncSheet', tickets: finalized });
+        showToast(`Sincronizando ${finalized.length} tickets con Google Sheets...`, 'success');
+      },
+
+      downloadPersonalROIPDF(uid) {
+        const user = getUser(uid) || state.profile;
+        const { jsPDF } = window.jspdf;
+        const docPdf = new jsPDF({ unit: 'pt', format: 'a4' });
+        buildPDFForUser(docPdf, user, true);
+        docPdf.save(`Informe_ROI_${(user.name || 'Usuario').replace(/\s+/g, '_')}.pdf`);
+        showToast('Informe PDF descargado', 'success');
+      },
+
+      downloadTeamROIPDF() {
+        const team = state.users.filter(u => ['supervisor_edicion', 'editor'].includes(u.role));
+        if (!team.length) return showToast('No hay integrantes en Edición', 'warning');
+        const { jsPDF } = window.jspdf;
+        const docPdf = new jsPDF({ unit: 'pt', format: 'a4' });
+        team.forEach((m, idx) => buildPDFForUser(docPdf, m, idx === 0));
+        docPdf.save('Informe_ROI_Equipo_Edicion.pdf');
+        showToast('PDF Consolidado del Equipo descargado', 'success');
+      }
+    };
   </script>
 </body>
 </html>
