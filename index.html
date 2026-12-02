@@ -697,7 +697,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-      createUserWithEmailAndPassword, signOut
+      createUserWithEmailAndPassword, signOut, sendPasswordResetEmail
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
@@ -1583,7 +1583,7 @@
 
       // Equipo
       document.getElementById('admin-users-list').innerHTML = state.users.map(u => `
-        <div class="px-5 py-3 flex items-center justify-between gap-3">
+        <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">${getInitials(u.name)}</div>
             <div class="min-w-0">
@@ -1591,9 +1591,21 @@
               <p class="text-xs text-slate-500 truncate">${u.email}</p>
             </div>
           </div>
-          <select onchange="app.updateUserRole('${u.id}', this.value)" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white font-medium text-slate-700">
-            ${Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}
-          </select>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <select onchange="app.updateUserRole('${u.id}', this.value)" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white font-medium text-slate-700">
+              ${Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}
+            </select>
+            <button type="button" onclick="app.showUserPassword('${u.id}')" title="Ver contraseña guardada" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 cursor-pointer">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" onclick="app.resetUserPassword('${u.email}')" title="Enviar correo para cambiar contraseña" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 border border-slate-200 cursor-pointer">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            </button>
+            ${u.id !== state.profile.id ? `
+            <button type="button" onclick="app.deleteTeamUser('${u.id}')" title="Eliminar usuario" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>` : ''}
+          </div>
         </div>
       `).join('');
     }
@@ -2048,7 +2060,7 @@
 
           const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pass);
           await setDoc(doc(db, 'users', cred.user.uid), {
-            name, email, role, active: true, createdAt: new Date().toISOString()
+            name, email, role, active: true, tempPassword: pass, createdAt: new Date().toISOString()
           });
           await signOut(secondaryAuth);
           e.target.reset();
@@ -2064,6 +2076,34 @@
       async updateUserRole(uid, role) {
         await updateDoc(doc(db, 'users', uid), { role });
         showToast('Rol actualizado', 'success');
+      },
+
+      showUserPassword(uid) {
+        const u = getUser(uid);
+        if (!u) return;
+        if (u.tempPassword) {
+          alert(`Contraseña registrada para ${u.name}:\n\n${u.tempPassword}`);
+        } else {
+          alert(`No hay contraseña guardada para ${u.name} (usuario creado antes de esta actualización). Usa el botón de llave para enviarle un enlace de cambio de clave.`);
+        }
+      },
+
+      async resetUserPassword(email) {
+        if (!confirm(`¿Enviar correo de restablecimiento de contraseña a ${email}?`)) return;
+        try {
+          await sendPasswordResetEmail(auth, email);
+          showToast(`Correo de cambio de clave enviado a ${email}`, 'success');
+        } catch (err) {
+          showToast('Error al enviar correo: ' + err.code, 'error');
+        }
+      },
+
+      async deleteTeamUser(uid) {
+        const u = getUser(uid);
+        if (!u) return;
+        if (!confirm(`¿Eliminar a ${u.name} (${u.email}) del equipo?`)) return;
+        await deleteDoc(doc(db, 'users', uid));
+        showToast(`Usuario ${u.name} eliminado del equipo`, 'warning');
       },
 
       syncToGoogleSheets() {
