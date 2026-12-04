@@ -1273,7 +1273,6 @@
       let list = [...state.tickets];
 
       switch (tab) {
-        case 'todos': break;
         case 'todos': list = list.filter(t => !['finalizado', 'publicado'].includes(t.status)); break;
         case 'pendiente_revisar': list = list.filter(t => t.status === 'rev_marketing'); break;
         case 'para_publicar': list = list.filter(t => t.status === 'para_publicar'); break;
