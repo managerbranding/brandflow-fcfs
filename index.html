@@ -1246,13 +1246,15 @@
       }
       if (t.status === 'rev_supervisor') {
         if (role === 'supervisor_edicion' || role === 'superadmin') {
-          return `<button onclick="event.stopPropagation(); app.advanceStatus('${t.id}', 'rev_marketing')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-violet-600 hover:bg-violet-700 text-white cursor-pointer">Enviar a Marketing</button>`;
+          return `<button onclick="event.stopPropagation(); app.returnTicket('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">Devolver</button>
+          <button onclick="event.stopPropagation(); app.advanceStatus('${t.id}', 'rev_marketing')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-violet-600 hover:bg-violet-700 text-white cursor-pointer">Enviar a Marketing</button>`;
         }
         return `<span class="text-[11px] text-violet-700 bg-violet-50 px-2.5 py-1 rounded-lg font-medium">Rev. Supervisor</span>`;
       }
       if (t.status === 'rev_marketing') {
         if (role === 'superadmin' || role === 'marketing') {
-          return `<button onclick="event.stopPropagation(); app.approveMarketing('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Aprobar y Finalizar</button>`;
+          return `<button onclick="event.stopPropagation(); app.returnTicket('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">Devolver</button>
+          <button onclick="event.stopPropagation(); app.approveMarketing('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Aprobar y Finalizar</button>`;
         }
         return `<span class="text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg font-medium">Rev. Marketing</span>`;
       }
@@ -1362,6 +1364,7 @@
                 ${getStatusBadge(t.status)}
               </div>
               <h3 class="text-sm font-semibold text-slate-900">${t.title}</h3>
+              ${t.returnReason ? `<div class="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 mt-1"><strong>Devuelto para modificación:</strong> ${t.returnReason}</div>` : ''}
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
                 <span>${formatDate(t.createdAt)}</span>
                 <span>Responsable: <strong class="text-slate-700">${t.assigneeName || 'Sin asignar'}</strong></span>
@@ -1396,6 +1399,11 @@
           <h2 class="text-base font-bold text-slate-900 leading-snug">${t.title}</h2>
           <p class="text-xs text-slate-500">Asignado a <strong class="text-slate-800">${t.assigneeName || 'Sin asignar'}</strong> · Creado ${formatDate(t.createdAt)}</p>
         </div>
+        ${t.returnReason ? `
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Devuelto para modificación (${t.returnedBy || 'Revisor'})</p>
+          <p class="text-xs text-rose-800">${t.returnReason}</p>
+        </div>` : ''}
 
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -1887,6 +1895,7 @@
         const history = [...(t.history || []), { time: ts, text: eventText, user: state.profile.name }];
 
         const updates = { status: newStatus, driveLink, history };
+        if (newStatus !== 'en_proceso') updates.returnReason = '';
         if (newStatus === 'publicado') updates.finishedAt = new Date().toISOString();
 
         await updateDoc(doc(db, 'tickets', ticketId), updates);
@@ -1943,6 +1952,41 @@
         }
       },
 
+async returnTicket(ticketId) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        const reason = prompt(`¿Por qué devuelves "${t.title}" para modificación?\n(Ej: El logo no está puesto en la esquina)`);
+        if (!reason || !reason.trim()) return;
+        const cleanReason = reason.trim();
+        const ts = nowShort();
+        const eventText = `Devuelto para modificación por ${state.profile.name} — Motivo: ${cleanReason}`;
+        const history = [...(t.history || []), { time: ts, text: eventText, user: state.profile.name }];
+
+        await updateDoc(doc(db, 'tickets', ticketId), {
+          status: 'en_proceso',
+          returnReason: cleanReason,
+          returnedBy: state.profile.name,
+          history
+        });
+        showToast(`${t.code} devuelto para modificación`, 'warning');
+
+        const comp = getCompany(t.companyId);
+        if (comp?.docUrl) {
+          callAppsScript({
+            action: 'writeDoc',
+            docUrl: comp.docUrl,
+            dept: t.dept,
+            isDirectiva: t.isDirectiva,
+            ticketId: t.code,
+            title: t.title,
+            timestamp: ts,
+            eventText,
+            driveLink: t.driveLink || '',
+            writeScript: false
+          });
+        }
+      },
+      
       openAdminEditModal(ticketId) {
         const t = state.tickets.find(x => x.id === ticketId);
         if (!t) return;
