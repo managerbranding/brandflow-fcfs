@@ -540,6 +540,30 @@
     </div>
   </div>
 
+<!-- Modal: Devolver para Modificación -->
+  <div id="modal-return" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-rose-100 bg-rose-50/70 flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 font-bold">↩</div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-900">Devolver para modificación</h3>
+          <p id="mret-subtitle" class="text-[11px] text-rose-700 font-medium truncate">Indica el motivo de la devolución</p>
+        </div>
+      </div>
+      <form onsubmit="app.handleConfirmReturn(event)" class="p-5 space-y-4">
+        <input type="hidden" id="mret-ticket-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Motivo de la devolución *</label>
+          <textarea id="mret-reason" rows="3" required placeholder="Ej. El logo no está puesto en la esquina superior..." class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-rose-400"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="app.closeModal('modal-return')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white rounded-xl cursor-pointer">Devolver Solicitud</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
   <!-- Modal: Edición Total Superadmin -->
   <div id="modal-admin-edit" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
@@ -1807,6 +1831,21 @@
         const isPublishable = document.getElementById('nt-publish').checked;
 
         const comp = getCompany(companyId);
+        // Bloqueo de seguridad por límite mensual de créditos (Edición y Diseño)
+        if (dept === 'Edición' || dept === 'Diseño') {
+          const maxCredits = dept === 'Edición' ? Number(comp?.creditsEdicion || 0) : Number(comp?.creditsDiseno || 0);
+          const currentMonth = new Date().toISOString().slice(0, 7);
+          const usedCredits = state.tickets.filter(t =>
+            t.companyId === companyId &&
+            t.dept === dept &&
+            (t.createdAt || '').slice(0, 7) === currentMonth
+          ).length;
+
+          if (usedCredits >= maxCredits) {
+            alert(`⛔ Límite de créditos alcanzado.\n\n${comp?.name || 'Esta empresa'} ya usó ${usedCredits} de ${maxCredits} créditos de ${dept} este mes. No puedes crear más solicitudes (o amplía el cupo en Consola Admin).`);
+            return;
+          }
+        }
         let assigneeId = '';
         if (dept === 'Edición') assigneeId = comp?.editorId || '';
         else if (dept === 'Diseño') assigneeId = comp?.designerId || '';
@@ -1952,12 +1991,23 @@
         }
       },
 
-async returnTicket(ticketId) {
+returnTicket(ticketId) {
         const t = state.tickets.find(x => x.id === ticketId);
         if (!t) return;
-        const reason = prompt(`¿Por qué devuelves "${t.title}" para modificación?\n(Ej: El logo no está puesto en la esquina)`);
-        if (!reason || !reason.trim()) return;
-        const cleanReason = reason.trim();
+        document.getElementById('mret-ticket-id').value = t.id;
+        document.getElementById('mret-subtitle').textContent = `${t.code || ''} · ${t.title || ''}`;
+        document.getElementById('mret-reason').value = '';
+        this.openModal('modal-return');
+        setTimeout(() => document.getElementById('mret-reason')?.focus(), 50);
+      },
+
+      async handleConfirmReturn(e) {
+        e.preventDefault();
+        const ticketId = document.getElementById('mret-ticket-id').value;
+        const cleanReason = document.getElementById('mret-reason').value.trim();
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t || !cleanReason) return;
+
         const ts = nowShort();
         const eventText = `Devuelto para modificación por ${state.profile.name} — Motivo: ${cleanReason}`;
         const history = [...(t.history || []), { time: ts, text: eventText, user: state.profile.name }];
@@ -1968,6 +2018,7 @@ async returnTicket(ticketId) {
           returnedBy: state.profile.name,
           history
         });
+        this.closeModal('modal-return');
         showToast(`${t.code} devuelto para modificación`, 'warning');
 
         const comp = getCompany(t.companyId);
