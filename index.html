@@ -1274,12 +1274,13 @@
 
       switch (tab) {
         case 'todos': break;
+        case 'todos': list = list.filter(t => !['finalizado', 'publicado'].includes(t.status)); break;
         case 'pendiente_revisar': list = list.filter(t => t.status === 'rev_marketing'); break;
         case 'para_publicar': list = list.filter(t => t.status === 'para_publicar'); break;
         case 'historial': list = list.filter(t => ['finalizado', 'publicado'].includes(t.status)); break;
         case 'dept_edicion':
-        case 'todo_edicion': list = list.filter(t => t.dept === 'Edición'); break;
-        case 'dept_diseno': list = list.filter(t => t.dept === 'Diseño'); break;
+        case 'todo_edicion': list = list.filter(t => t.dept === 'Edición' && !['finalizado', 'publicado'].includes(t.status)); break;
+        case 'dept_diseno': list = list.filter(t => t.dept === 'Diseño' && !['finalizado', 'publicado'].includes(t.status)); break;
         case 'dept_marketing':
         case 'cola_marketing': list = list.filter(t => t.dept === 'Marketing' && !['finalizado', 'publicado'].includes(t.status)); break;
         case 'dept_webmaster':
