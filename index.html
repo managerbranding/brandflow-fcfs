@@ -327,6 +327,12 @@
           <div id="team-roi-cards" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
         </section>
 
+<!-- ==================== VISTA: ROI GERENCIAL (Solo Superadmin) ==================== -->
+        <section id="view-manager-roi" class="hidden space-y-6">
+          <div id="manager-roi-hero" class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-2xs"></div>
+          <div id="manager-roi-depts" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        </section>
+        
         <!-- ==================== VISTA: CONSOLA ADMIN (Solo Superadmin) ==================== -->
         <section id="view-admin" class="hidden space-y-6">
           <!-- Sincronización manual con Google Sheets -->
@@ -975,6 +981,7 @@
           {
             title: 'Administración',
             items: [
+              { id: 'roi_gerencial', label: 'ROI Gerencial', icon: 'bar-chart-3' },
               { id: 'admin', label: 'Consola Admin', icon: 'sliders' }
             ]
           }
@@ -1162,17 +1169,20 @@
       const tab = state.currentTab;
       const isROI = tab === 'mi_roi';
       const isTeamROI = tab === 'roi_equipo';
+      const isManagerROI = tab === 'roi_gerencial';
       const isAdmin = tab === 'admin';
-      const isTickets = !isROI && !isTeamROI && !isAdmin;
+      const isTickets = !isROI && !isTeamROI && !isManagerROI && !isAdmin;
 
       document.getElementById('view-tickets').classList.toggle('hidden', !isTickets);
       document.getElementById('view-roi').classList.toggle('hidden', !isROI);
       document.getElementById('view-team-roi').classList.toggle('hidden', !isTeamROI);
+      document.getElementById('view-manager-roi').classList.toggle('hidden', !isManagerROI);
       document.getElementById('view-admin').classList.toggle('hidden', !isAdmin);
 
       if (isTickets) renderTicketsView();
       if (isROI) renderROIView();
       if (isTeamROI) renderTeamROIView();
+      if (isManagerROI) renderManagerROIView();
       if (isAdmin) renderAdminConsole();
 
       if (window.lucide) lucide.createIcons();
@@ -1226,6 +1236,7 @@
         cola_webmaster: 'Cola Webmaster',
         mi_roi: 'Mi ROI Mensual',
         roi_equipo: 'ROI del Equipo de Edición',
+        roi_gerencial: 'ROI Gerencial (Edición + Diseño)',
         admin: 'Consola Admin'
       };
       document.getElementById('topbar-title').textContent = titles[state.currentTab] || 'BrandFlow FCFS';
@@ -1315,7 +1326,7 @@
       }
 
       const totalBeforeFilters = list.length;
-      const showFilters = ['todos', 'historial', 'todo_edicion'].includes(tab);
+      const showFilters = ['todos', 'historial', 'todo_edicion', 'para_publicar'].includes(tab);
       document.getElementById('filter-bar').classList.toggle('hidden', !showFilters);
 
       if (showFilters) {
@@ -1396,6 +1407,8 @@
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            ${state.currentTab === 'para_publicar' ? `<button onclick="event.stopPropagation(); app.copyTicketScript('${t.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 cursor-pointer">📋 Copiar guion</button>` : ''}
+            
               ${isSuper ? `<button onclick="event.stopPropagation(); app.openAdminEditModal('${t.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer">Editar</button>` : ''}
               ${getActionButtonHTML(t)}
             </div>
@@ -1556,6 +1569,69 @@
       }).join('');
     }
 
+    function renderManagerROIView() {
+      const doneStatuses = ['para_publicar', 'finalizado', 'publicado'];
+      const calcDept = (dept, field) => {
+        let done = 0, goal = 0;
+        const rows = state.companies.map(c => {
+          const cGoal = Number(c[field] || 0);
+          const cDone = state.tickets.filter(t => t.companyId === c.id && t.dept === dept && doneStatuses.includes(t.status)).length;
+          done += cDone;
+          goal += cGoal;
+          const pct = cGoal > 0 ? Math.min(100, Math.round((cDone / cGoal) * 100)) : 0;
+          return { name: c.name, done: cDone, goal: cGoal, pct };
+        });
+        const pct = goal > 0 ? Math.min(100, Math.round((done / goal) * 100)) : 0;
+        return { dept, done, goal, pct, rows };
+      };
+
+      const ed = calcDept('Edición', 'creditsEdicion');
+      const ds = calcDept('Diseño', 'creditsDiseno');
+      const totalDone = ed.done + ds.done;
+      const totalGoal = ed.goal + ds.goal;
+      const totalPct = totalGoal > 0 ? Math.min(100, Math.round((totalDone / totalGoal) * 100)) : 0;
+
+      document.getElementById('manager-roi-hero').innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">Mi ROI Personal · Gerencia</span>
+            <h2 class="text-xl font-bold text-slate-900 mt-1.5">Rendimiento Global (Edición + Diseño)</h2>
+            <p class="text-xs text-slate-500">Suma consolidada de todos los créditos aprobados en ambos departamentos.</p>
+          </div>
+          <div class="sm:text-right">
+            <div class="text-5xl font-extrabold tracking-tight text-indigo-600 leading-none">${totalPct}%</div>
+            <p class="text-xs text-slate-500 mt-1"><strong class="text-slate-900">${totalDone}</strong> de <strong class="text-slate-900">${totalGoal}</strong> créditos totales</p>
+          </div>
+        </div>
+        <div class="mt-5 w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:${totalPct}%"></div>
+        </div>
+      `;
+
+      document.getElementById('manager-roi-depts').innerHTML = [ed, ds].map(d => `
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Departamento: ${d.dept}</h3>
+              <p class="text-xs text-slate-500">${d.done} de ${d.goal} créditos completados</p>
+            </div>
+            <span class="text-2xl font-extrabold text-indigo-600">${d.pct}%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-500 rounded-full" style="width:${d.pct}%"></div>
+          </div>
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            ${d.rows.map(r => `
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-700">${r.name}</span>
+                <span class="text-slate-500"><strong class="text-slate-900">${r.done}/${r.goal}</strong> (${r.pct}%)</span>
+              </div>
+            `).join('') || '<p class="text-xs text-slate-400">Sin empresas registradas.</p>'}
+          </div>
+        </div>
+      `).join('');
+    }
+    
     function renderAdminConsole() {
       const finCount = state.tickets.filter(t => ['finalizado', 'publicado'].includes(t.status)).length;
       document.getElementById('admin-sync-info').textContent = `${finCount} tickets en Historial listos para sincronizar con tu Google Sheet.`;
@@ -1750,6 +1826,20 @@
         if (window.lucide) lucide.createIcons();
       },
 
+
+      async copyTicketScript(ticketId) {
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (!t) return;
+        const text = t.script || '';
+        if (!text.trim()) return showToast('Este ticket no tiene guion registrado', 'warning');
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(`Guion de ${t.code || 'ticket'} copiado`, 'success');
+        } catch (e) {
+          showToast('No se pudo copiar automáticamente', 'warning');
+        }
+      },
+      
       async copyCleanScript() {
         const text = document.getElementById('cs-body').textContent || '';
         try {
