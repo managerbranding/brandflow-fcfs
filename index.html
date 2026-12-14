@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BrandFlow FCFS — Gestor Operativo</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='30'%3EBF%3C/text%3E%3C/svg%3E" />
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons CDN -->
@@ -420,6 +421,7 @@
                     <option value="editor">Editor (Edición)</option>
                     <option value="supervisor_edicion">Supervisor Edición</option>
                     <option value="disenador">Diseñador (Diseño)</option>
+                    <option value="editor_disenador">Editor y Diseñador</option>
                     <option value="webmaster">Webmaster</option>
                     <option value="marketing">Marketing</option>
                     <option value="superadmin">Superadmin</option>
@@ -480,11 +482,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Empresa</label>
-            <select id="nt-company" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"></select>
+            <select id="nt-company"  class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"></select>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Departamento</label>
-            <select id="nt-dept" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white">
+            <select id="nt-dept" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white">
+              <option value="" selected disabled>-- Selecciona un departamento --</option>
               <option value="Edición">Edición</option>
               <option value="Diseño">Diseño</option>
               <option value="Webmaster">Webmaster</option>
@@ -778,6 +781,7 @@
       { id: 'supervisor_edicion', label: 'Supervisor Edición' },
       { id: 'editor', label: 'Editor' },
       { id: 'disenador', label: 'Diseñador' },
+      { id: 'editor_disenador', label: 'Editor y Diseñador' },
       { id: 'marketing', label: 'Marketing' },
       { id: 'webmaster', label: 'Webmaster' }
     ];
@@ -786,6 +790,7 @@
       supervisor_edicion: 'Supervisor Edición',
       editor: 'Editor',
       disenador: 'Diseñador',
+      editor_disenador: 'Editor y Diseñador',
       marketing: 'Marketing',
       webmaster: 'Webmaster'
     };
@@ -1009,7 +1014,7 @@
         ];
       }
 
-      if (role === 'editor' || role === 'disenador') {
+      if (role === 'editor' || role === 'disenador' || role === 'editor_disenador') {
         return [
           {
             title: 'Mi Trabajo',
@@ -1057,27 +1062,37 @@
     // --- 7. CÁLCULO DE ROI Y REPORTES PDF ---
     function calculateUserROI(user) {
       const doneStatuses = ['para_publicar', 'finalizado', 'publicado'];
-      const dept = user.role === 'disenador' ? 'Diseño' : 'Edición';
+      const depts = user.role === 'editor_disenador'
+        ? ['Edición', 'Diseño']
+        : [user.role === 'disenador' ? 'Diseño' : 'Edición'];
+      const dept = depts.length > 1 ? 'Edición y Diseño' : depts[0];
+
       let totalDone = 0;
       let totalGoal = 0;
       const breakdown = [];
       let completedTickets = [];
 
       state.companies.forEach(c => {
-        const isAssigned = (dept === 'Edición' && c.editorId === user.id) || (dept === 'Diseño' && c.designerId === user.id);
-        const items = state.tickets.filter(t =>
-          t.companyId === c.id &&
-          t.dept === dept &&
-          t.assigneeId === user.id &&
-          doneStatuses.includes(t.status)
-        );
-        if (isAssigned || items.length > 0) {
-          const goal = dept === 'Edición' ? Number(c.creditsEdicion || 0) : Number(c.creditsDiseno || 0);
-          totalDone += items.length;
-          if (isAssigned) totalGoal += goal;
-          breakdown.push({ company: c.name, done: items.length, goal: isAssigned ? goal : items.length });
-          completedTickets = completedTickets.concat(items);
-        }
+        depts.forEach(d => {
+          const isAssigned = (d === 'Edición' && c.editorId === user.id) || (d === 'Diseño' && c.designerId === user.id);
+          const items = state.tickets.filter(t =>
+            t.companyId === c.id &&
+            t.dept === d &&
+            t.assigneeId === user.id &&
+            doneStatuses.includes(t.status)
+          );
+          if (isAssigned || items.length > 0) {
+            const goal = d === 'Edición' ? Number(c.creditsEdicion || 0) : Number(c.creditsDiseno || 0);
+            totalDone += items.length;
+            if (isAssigned) totalGoal += goal;
+            breakdown.push({
+              company: depts.length > 1 ? `${c.name} (${d})` : c.name,
+              done: items.length,
+              goal: isAssigned ? goal : items.length
+            });
+            completedTickets = completedTickets.concat(items);
+          }
+        });
       });
 
       const pct = totalGoal > 0 ? Math.min(100, Math.round((totalDone / totalGoal) * 100)) : 0;
@@ -1540,7 +1555,7 @@
     }
 
     function renderTeamROIView() {
-      const team = state.users.filter(u => ['supervisor_edicion', 'editor'].includes(u.role));
+      const team = state.users.filter(u => ['supervisor_edicion', 'editor', 'editor_disenador'].includes(u.role));
       document.getElementById('team-roi-cards').innerHTML = team.map(member => {
         const roi = calculateUserROI(member);
         return `
@@ -1658,8 +1673,8 @@
       `).join('');
 
       // Empresas (SIN columna Webmaster)
-      const editors = state.users.filter(u => ['editor', 'supervisor_edicion'].includes(u.role));
-      const designers = state.users.filter(u => u.role === 'disenador');
+      const editors = state.users.filter(u => ['editor', 'supervisor_edicion', 'editor_disenador'].includes(u.role));
+      const designers = state.users.filter(u => ['disenador', 'editor_disenador'].includes(u.role));
 
       document.getElementById('admin-companies-tbody').innerHTML = state.companies.length
         ? state.companies.map(c => `
@@ -1903,7 +1918,8 @@
           showToast('Primero crea al menos una empresa en Consola Admin', 'warning');
           return;
         }
-        document.getElementById('nt-company').innerHTML = state.companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('nt-company').innerHTML = '<option value="" selected disabled>-- Selecciona una empresa --</option>' + state.companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      document.getElementById('nt-dept').value = '';
         document.getElementById('nt-title').value = '';
         document.getElementById('nt-script').value = '';
         document.getElementById('nt-directiva').checked = false;
@@ -1915,6 +1931,8 @@
         e.preventDefault();
         const companyId = document.getElementById('nt-company').value;
         const dept = document.getElementById('nt-dept').value;
+        if (!companyId) return showToast('Por favor, selecciona una empresa antes de continuar.', 'warning');
+        if (!dept) return showToast('Por favor, selecciona un departamento antes de continuar.', 'warning');
         const title = document.getElementById('nt-title').value.trim();
         const script = document.getElementById('nt-script').value.trim();
         const isDirectiva = document.getElementById('nt-directiva').checked;
@@ -2002,7 +2020,7 @@
         if (!t) return;
 
         const assignee = getUser(t.assigneeId);
-        const nextStatus = (t.dept === 'Edición' && assignee?.role === 'editor') ? 'rev_supervisor' : 'rev_marketing';
+        const nextStatus = (t.dept === 'Edición' && ['editor', 'editor_disenador'].includes(assignee?.role)) ? 'rev_supervisor' : 'rev_marketing';
         const eventText = nextStatus === 'rev_supervisor' ? 'Enviado a Revisión Supervisor' : 'Enviado a Revisión Marketing';
 
         await this.advanceStatus(id, nextStatus, driveLink, eventText);
@@ -2321,7 +2339,7 @@ returnTicket(ticketId) {
       },
 
       downloadTeamROIPDF() {
-        const team = state.users.filter(u => ['supervisor_edicion', 'editor'].includes(u.role));
+        const team = state.users.filter(u => ['supervisor_edicion', 'editor', 'editor_disenador'].includes(u.role));
         if (!team.length) return showToast('No hay integrantes en Edición', 'warning');
         const { jsPDF } = window.jspdf;
         const docPdf = new jsPDF({ unit: 'pt', format: 'a4' });
