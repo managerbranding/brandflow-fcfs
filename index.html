@@ -1326,7 +1326,11 @@
         case 'todos': list = list.filter(t => !['finalizado', 'publicado'].includes(t.status)); break;
         case 'pendiente_revisar': list = list.filter(t => t.status === 'rev_marketing'); break;
         case 'para_publicar': list = list.filter(t => t.status === 'para_publicar'); break;
-        case 'historial': list = list.filter(t => ['finalizado', 'publicado'].includes(t.status)); break;
+        case 'historial':
+          list = list.filter(t => ['finalizado', 'publicado'].includes(t.status));
+          if (p.role === 'supervisor_edicion') list = list.filter(t => t.dept === 'Edición');
+          if (p.role === 'webmaster') list = list.filter(t => t.dept === 'Webmaster');
+          break;
         case 'dept_edicion':
         case 'todo_edicion': list = list.filter(t => t.dept === 'Edición' && !['finalizado', 'publicado'].includes(t.status)); break;
         case 'dept_diseno': list = list.filter(t => t.dept === 'Diseño' && !['finalizado', 'publicado'].includes(t.status)); break;
@@ -1337,12 +1341,19 @@
         case 'mis_trabajos': list = list.filter(t => t.assigneeId === p.id && ['en_cola', 'en_proceso'].includes(t.status)); break;
         case 'revisar_equipo': list = list.filter(t => t.dept === 'Edición' && t.status === 'rev_supervisor'); break;
         case 'pendiente_aprobacion': list = list.filter(t => t.assigneeId === p.id && ['rev_supervisor', 'rev_marketing'].includes(t.status)); break;
-        case 'finalizados': list = list.filter(t => t.assigneeId === p.id && ['para_publicar', 'finalizado', 'publicado'].includes(t.status)); break;
+        case 'finalizados':
+          list = list.filter(t => t.assigneeId === p.id && ['para_publicar', 'finalizado', 'publicado'].includes(t.status));
+          if (p.role === 'editor') list = list.filter(t => t.dept === 'Edición');
+          if (p.role === 'disenador') list = list.filter(t => t.dept === 'Diseño');
+          if (p.role === 'editor_disenador') list = list.filter(t => ['Edición', 'Diseño'].includes(t.dept));
+          break;
       }
 
       const totalBeforeFilters = list.length;
-      const showFilters = ['todos', 'historial', 'todo_edicion', 'para_publicar'].includes(tab);
+      const showFilters = ['todos', 'historial', 'todo_edicion', 'para_publicar', 'finalizados'].includes(tab);
       document.getElementById('filter-bar').classList.toggle('hidden', !showFilters);
+      const hideStatusFilter = ['historial', 'finalizados', 'para_publicar'].includes(tab);
+      document.getElementById('f-status')?.parentElement?.classList.toggle('hidden', hideStatusFilter);
 
       if (showFilters) {
         const f = state.filters;
